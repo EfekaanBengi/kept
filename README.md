@@ -13,13 +13,13 @@ anchor keys sync
 anchor build
 anchor test
 ```
-Web app setup arrives in PLAN step 3.
+Web app: copy `web/.env.local` values per `.env.example`, then `cd web && npm install && npm run dev -- --experimental-https`.
 
 ## Status
 - [x] Anchor program written and type-checked (`cargo check -p kept`)
 - [x] Program tests
 - [x] Devnet deploy + seed (program `7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK`)
-- [ ] Web app
+- [x] Web app scaffold: wallet, sign-in, nickname, navigation
 - [ ] Verifier + camera
 - [ ] Blinks
 - [ ] Vercel deploy

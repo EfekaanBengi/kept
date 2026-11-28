@@ -1,0 +1,15 @@
+import { fail, json } from "@/lib/http";
+import { getSessionWallet } from "@/lib/session";
+import { supabase } from "@/lib/supabase";
+
+export async function GET() {
+  const wallet = await getSessionWallet();
+  if (!wallet) return fail(401, "Giriş yapılmadı");
+  const { data, error } = await supabase()
+    .from("profiles")
+    .select("nickname")
+    .eq("wallet", wallet)
+    .maybeSingle();
+  if (error) return fail(500, "Profil okunamadı");
+  return json({ wallet, nickname: data?.nickname ?? null });
+}

@@ -1,0 +1,981 @@
+{
+  "address": "7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK",
+  "metadata": {
+    "name": "kept",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Kept: group commitment pools on Solana"
+  },
+  "instructions": [
+    {
+      "name": "claim",
+      "discriminator": [
+        62,
+        198,
+        214,
+        193,
+        213,
+        159,
+        108,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "member"
+          ]
+        },
+        {
+          "name": "group",
+          "relations": [
+            "member"
+          ]
+        },
+        {
+          "name": "member",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_token",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_group",
+      "discriminator": [
+        79,
+        60,
+        158,
+        134,
+        61,
+        199,
+        56,
+        248
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "group",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  114,
+                  111,
+                  117,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "group_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "group_id",
+          "type": "u64"
+        },
+        {
+          "name": "entry_amount",
+          "type": "u64"
+        },
+        {
+          "name": "start_ts",
+          "type": "i64"
+        },
+        {
+          "name": "day_length",
+          "type": "i64"
+        },
+        {
+          "name": "total_days",
+          "type": "u16"
+        },
+        {
+          "name": "required_checkins",
+          "type": "u16"
+        },
+        {
+          "name": "max_members",
+          "type": "u16"
+        },
+        {
+          "name": "is_public",
+          "type": "bool"
+        },
+        {
+          "name": "invite_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "attestor",
+          "type": "pubkey"
+        },
+        {
+          "name": "moderator",
+          "type": "pubkey"
+        },
+        {
+          "name": "metadata_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "flag_checkin",
+      "discriminator": [
+        35,
+        135,
+        89,
+        241,
+        205,
+        193,
+        167,
+        177
+      ],
+      "accounts": [
+        {
+          "name": "flagger",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "group",
+          "writable": true,
+          "relations": [
+            "flagger_member",
+            "owner_member"
+          ]
+        },
+        {
+          "name": "flagger_member",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "flagger"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_member",
+          "writable": true
+        },
+        {
+          "name": "checkin",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  101,
+                  99,
+                  107,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner_member"
+              },
+              {
+                "kind": "account",
+                "path": "checkin.day",
+                "account": "Checkin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "flag",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  108,
+                  97,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "checkin"
+              },
+              {
+                "kind": "account",
+                "path": "flagger"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "join_group",
+      "discriminator": [
+        121,
+        56,
+        199,
+        19,
+        250,
+        70,
+        44,
+        184
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "group",
+          "writable": true
+        },
+        {
+          "name": "member",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_token",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "invite_code",
+          "type": {
+            "option": "string"
+          }
+        }
+      ]
+    },
+    {
+      "name": "resolve_dispute",
+      "docs": [
+        "The moderator rules on a disputed check-in. With no ruling in time it stays valid."
+      ],
+      "discriminator": [
+        231,
+        6,
+        202,
+        6,
+        96,
+        103,
+        12,
+        230
+      ],
+      "accounts": [
+        {
+          "name": "moderator",
+          "signer": true
+        },
+        {
+          "name": "group",
+          "writable": true,
+          "relations": [
+            "owner_member"
+          ]
+        },
+        {
+          "name": "owner_member",
+          "writable": true
+        },
+        {
+          "name": "checkin",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  101,
+                  99,
+                  107,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner_member"
+              },
+              {
+                "kind": "account",
+                "path": "checkin.day",
+                "account": "Checkin"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "reject",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "submit_checkin",
+      "discriminator": [
+        63,
+        239,
+        24,
+        57,
+        109,
+        65,
+        248,
+        175
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "member"
+          ]
+        },
+        {
+          "name": "attestor",
+          "signer": true
+        },
+        {
+          "name": "group",
+          "writable": true,
+          "relations": [
+            "member"
+          ]
+        },
+        {
+          "name": "member",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "checkin",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  101,
+                  99,
+                  107,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              },
+              {
+                "kind": "arg",
+                "path": "day"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "day",
+          "type": "u32"
+        },
+        {
+          "name": "photo_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Checkin",
+      "discriminator": [
+        223,
+        250,
+        229,
+        118,
+        66,
+        26,
+        229,
+        161
+      ]
+    },
+    {
+      "name": "Flag",
+      "discriminator": [
+        156,
+        221,
+        153,
+        134,
+        84,
+        147,
+        165,
+        54
+      ]
+    },
+    {
+      "name": "Group",
+      "discriminator": [
+        209,
+        249,
+        208,
+        63,
+        182,
+        89,
+        186,
+        254
+      ]
+    },
+    {
+      "name": "Member",
+      "discriminator": [
+        54,
+        19,
+        162,
+        21,
+        29,
+        166,
+        17,
+        198
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidParams",
+      "msg": "Invalid parameters"
+    },
+    {
+      "code": 6001,
+      "name": "GroupAlreadyStarted",
+      "msg": "Group has already started"
+    },
+    {
+      "code": 6002,
+      "name": "GroupNotStarted",
+      "msg": "Group has not started yet"
+    },
+    {
+      "code": 6003,
+      "name": "GroupFull",
+      "msg": "Group is full"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidInviteCode",
+      "msg": "Invalid invite code"
+    },
+    {
+      "code": 6005,
+      "name": "WrongDay",
+      "msg": "Check-in day does not match the current day"
+    },
+    {
+      "code": 6006,
+      "name": "ChallengeEnded",
+      "msg": "Challenge has ended"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidAttestor",
+      "msg": "Invalid attestor"
+    },
+    {
+      "code": 6008,
+      "name": "NotAMember",
+      "msg": "Not a member of this group"
+    },
+    {
+      "code": 6009,
+      "name": "CannotFlagOwnCheckin",
+      "msg": "Cannot flag your own check-in"
+    },
+    {
+      "code": 6010,
+      "name": "FlagWindowClosed",
+      "msg": "Flag window is closed"
+    },
+    {
+      "code": 6011,
+      "name": "AlreadyDisputed",
+      "msg": "Check-in is already disputed"
+    },
+    {
+      "code": 6012,
+      "name": "ClaimNotOpen",
+      "msg": "Claim is not open yet"
+    },
+    {
+      "code": 6013,
+      "name": "NotEligible",
+      "msg": "Not eligible to claim"
+    },
+    {
+      "code": 6014,
+      "name": "AlreadyClaimed",
+      "msg": "Already claimed"
+    },
+    {
+      "code": 6015,
+      "name": "MathOverflow",
+      "msg": "Math overflow"
+    },
+    {
+      "code": 6016,
+      "name": "InvalidModerator",
+      "msg": "Invalid moderator"
+    },
+    {
+      "code": 6017,
+      "name": "ModeratorCannotJoin",
+      "msg": "The moderator cannot join a group"
+    },
+    {
+      "code": 6018,
+      "name": "NotDisputed",
+      "msg": "Check-in is not disputed"
+    },
+    {
+      "code": 6019,
+      "name": "AlreadyResolved",
+      "msg": "Dispute is already resolved"
+    },
+    {
+      "code": 6020,
+      "name": "DecisionWindowClosed",
+      "msg": "Decision window is closed"
+    }
+  ],
+  "types": [
+    {
+      "name": "Checkin",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "day",
+            "type": "u32"
+          },
+          {
+            "name": "photo_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "submitted_ts",
+            "type": "i64"
+          },
+          {
+            "name": "flag_count",
+            "type": "u16"
+          },
+          {
+            "name": "disputed",
+            "type": "bool"
+          },
+          {
+            "name": "resolved",
+            "type": "bool"
+          },
+          {
+            "name": "rejected",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "checkin",
+            "type": "pubkey"
+          },
+          {
+            "name": "flagger",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Group",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "attestor",
+            "type": "pubkey"
+          },
+          {
+            "name": "moderator",
+            "type": "pubkey"
+          },
+          {
+            "name": "group_id",
+            "type": "u64"
+          },
+          {
+            "name": "entry_amount",
+            "type": "u64"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "day_length",
+            "type": "i64"
+          },
+          {
+            "name": "total_days",
+            "type": "u16"
+          },
+          {
+            "name": "required_checkins",
+            "type": "u16"
+          },
+          {
+            "name": "max_members",
+            "type": "u16"
+          },
+          {
+            "name": "member_count",
+            "type": "u16"
+          },
+          {
+            "name": "completed_count",
+            "type": "u16"
+          },
+          {
+            "name": "total_deposited",
+            "type": "u64"
+          },
+          {
+            "name": "is_public",
+            "type": "bool"
+          },
+          {
+            "name": "invite_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "metadata_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Member",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "checkin_count",
+            "type": "u16"
+          },
+          {
+            "name": "last_day",
+            "type": "u32"
+          },
+          {
+            "name": "completed",
+            "type": "bool"
+          },
+          {
+            "name": "claimed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ]
+}
