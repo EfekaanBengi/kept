@@ -34,10 +34,16 @@ export function Header() {
       </a>
     );
   } else if (connected && status === "signedOut") {
+    // The connected wallet stays visible, and its menu can switch or disconnect it.
     action = (
-      <button type="button" onClick={signIn} disabled={busy} className="btn-primary">
-        {busy ? "İmza bekleniyor…" : "Giriş yap"}
-      </button>
+      <div className="flex items-center gap-2">
+        <div className="header-wallet">
+          <WalletMultiButton />
+        </div>
+        <button type="button" onClick={signIn} disabled={busy} className="btn-primary">
+          {busy ? "İmza bekleniyor…" : "Giriş yap"}
+        </button>
+      </div>
     );
   } else if (status === "signedIn" && me) {
     action = (
