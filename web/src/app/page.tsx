@@ -27,10 +27,12 @@ export default function ExplorePage() {
   const router = useRouter();
   const [invite, setInvite] = useState("");
   const [inviteError, setInviteError] = useState(false);
+  const [query, setQuery] = useState("");
   const now = useNow();
   // Groups you can still join come first; finished ones stay off Explore.
   const groups = (data?.groups ?? [])
     .filter((g) => ["upcoming", "active"].includes(phase(g, now)))
+    .filter((g) => !query.trim() || `${g.title} ${g.task}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => Number(phase(a, now) !== "upcoming") - Number(phase(b, now) !== "upcoming") || a.startTs - b.startTs);
 
   function openInvite(event: FormEvent) {
@@ -67,9 +69,27 @@ export default function ExplorePage() {
         {inviteError && <p role="alert" className="text-sm text-danger">{t("That doesn't look like an invite link")}</p>}
       </form>
 
+      <div className="relative">
+        <svg viewBox="0 0 24 24" aria-hidden className="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-muted"
+          fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Zm10.5 3-5.2-5.2" />
+        </svg>
+        <input
+          type="search"
+          className="input pl-10"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("Search groups (e.g. running, reading)")}
+          aria-label={t("Search groups")}
+        />
+      </div>
+
       {loading && <p className="text-muted">{t("Loading groups…")}</p>}
       {error && <p role="alert" className="text-danger">{error}</p>}
-      {data && groups.length === 0 && (
+      {data && groups.length === 0 && query.trim() && (
+        <div className="card text-muted">{t("No groups match “{q}”.", { q: query.trim() })}</div>
+      )}
+      {data && groups.length === 0 && !query.trim() && (
         <div className="card text-muted">{t("No open groups to join right now. Create the first one!")}</div>
       )}
       <div className="grid gap-4 md:grid-cols-2">

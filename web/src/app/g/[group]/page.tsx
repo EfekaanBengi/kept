@@ -38,6 +38,7 @@ export default function GroupPage() {
       <div className="flex flex-col gap-1">
         <span className="self-start rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
           {t(PHASE_LABEL[p])}{p === "active" && ` · ${t("Day {n}", { n: day + 1 })}`}
+          {p === "upcoming" && group.memberCount >= group.maxMembers && ` · ${t("Full")}`}
         </span>
         <h1 className="text-2xl font-bold">{group.title}</h1>
         <p className="text-muted">{group.task}</p>
@@ -55,7 +56,9 @@ export default function GroupPage() {
           <span className="text-muted">{t("Start:")}</span> {dateTime(group.startTs)}
           {p === "upcoming" && now > 0 && <> · {t("{time} left", { time: countdown(group.startTs - now) })}</>}
         </p>
-        <p><span className="text-muted">{t("End:")}</span> {dateTime(end)} · {t("1 day = {d}", { d: duration(group.dayLength) })}</p>
+        <p><span className="text-muted">{t("End:")}</span> {dateTime(end)}
+          {group.dayLength !== 86400 && <> · {t("demo speed: 1 day = {d}", { d: duration(group.dayLength) })}</>}
+        </p>
         <p className="text-muted">{t("Payouts open {d} after the end (time for disputes and the moderator).", { d: duration(2 * group.dayLength) })}</p>
       </div>
 

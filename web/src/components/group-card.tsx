@@ -9,6 +9,8 @@ import { t } from "@/lib/i18n";
 export function GroupCard({ group }: { group: GroupView }) {
   const now = useNow();
   const p = phase(group, now);
+  const full = group.memberCount >= group.maxMembers;
+  const spots = group.maxMembers - group.memberCount;
   return (
     <Link href={`/g/${group.address}`} className="card flex flex-col gap-3 transition hover:border-accent">
       <div className="flex items-start justify-between gap-3">
@@ -16,8 +18,12 @@ export function GroupCard({ group }: { group: GroupView }) {
           <h2 className="truncate text-lg font-semibold">{group.title}</h2>
           <p className="line-clamp-2 text-sm text-muted">{group.task}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
-          {t(PHASE_LABEL[p])}
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+            p === "upcoming" && full ? "bg-line text-muted" : "bg-accent-soft text-accent"
+          }`}
+        >
+          {p === "upcoming" && full ? t("Full") : t(PHASE_LABEL[p])}
         </span>
       </div>
       <dl className="grid grid-cols-3 gap-2 text-sm">
@@ -37,8 +43,14 @@ export function GroupCard({ group }: { group: GroupView }) {
         </div>
       </dl>
       {p === "upcoming" && now > 0 && (
-        <p className="text-sm text-muted">{t("Starts in {time}", { time: countdown(group.startTs - now) })}</p>
+        <p className="flex justify-between gap-2 text-sm text-muted">
+          <span>{t("Starts in {time}", { time: countdown(group.startTs - now) })}</span>
+          <span className={full ? "" : "font-medium text-accent"}>
+            {full ? t("No spots left") : spots === 1 ? t("1 spot left") : t("{n} spots left", { n: spots })}
+          </span>
+        </p>
       )}
+      {p === "active" && <p className="text-sm text-muted">{t("Joining closed · the challenge is on")}</p>}
     </Link>
   );
 }
