@@ -13,7 +13,7 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - Toolchain runs in Docker (`docker/Dockerfile`, container `soz-dev`, repo mounted at `/work`)
 - Program: `docker exec soz-dev sh -c "cd /work && anchor build"`; tests: `docker exec soz-dev sh /work/scripts/test.sh`
 - Quick Rust check: `cargo check -p kept`
-- Web: `cd web && npx tsc --noEmit && npm run lint && npm run build`
+- Web (runs on Windows, not in Docker): `cd web && npx tsc --noEmit && npm run lint && npm run build`; after a program change run `npm run copy-idl` in `web/`
 - Dev server: `cd web && npm run dev -- --experimental-https` (camera needs HTTPS)
 - Seed: `npx tsx scripts/seed.ts`
 
