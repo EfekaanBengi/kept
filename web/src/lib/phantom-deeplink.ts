@@ -91,8 +91,11 @@ export function decryptResponse<T>(data: string, nonce: string): T {
 function go(method: string, params: Record<string, string>, pending: Pending): Promise<never> {
   const id = bs58.encode(nacl.randomBytes(8));
   save(PENDING_KEY, { id, pending });
-  const query = new URLSearchParams({ ...params, redirect_link: `${location.origin}/phantom/${id}` });
-  window.location.assign(`${BASE}/${method}?${query}`);
+  const url = new URL(`${BASE}/${method}`);
+  url.search = new URLSearchParams({ ...params, redirect_link: `${location.origin}/phantom/${id}` }).toString();
+  // External Phantom URL, not an internal page.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(url.href);
   return new Promise<never>(() => {});
 }
 
