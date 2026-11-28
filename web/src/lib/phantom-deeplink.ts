@@ -87,14 +87,36 @@ export function decryptResponse<T>(data: string, nonce: string): T {
   return JSON.parse(new TextDecoder().decode(opened)) as T;
 }
 
-/** Leaves the page for Phantom. The returned promise never settles. */
-function go(method: string, params: Record<string, string>, pending: Pending): Promise<never> {
+/** Event the confirm sheet listens to; detail is { url, label }. */
+export const OPEN_EVENT = "kept:phantom-open";
+let rejectOpen: ((e: Error) => void) | null = null;
+
+/** Called by the confirm sheet when the user closes it without going to Phantom. */
+export function cancelPhantomOpen() {
+  localStorage.removeItem(PENDING_KEY);
+  rejectOpen?.(new Error("User rejected the request"));
+  rejectOpen = null;
+}
+
+/**
+ * Leaves the page for Phantom. iOS opens the app from a universal link only
+ * during a fresh tap, and signing usually follows network calls, so unless
+ * `direct` is set the link is shown on a confirm sheet for the user to tap.
+ * The promise only settles if the user cancels.
+ */
+function go(method: string, params: Record<string, string>, pending: Pending, direct = false): Promise<never> {
   const id = bs58.encode(nacl.randomBytes(8));
   save(PENDING_KEY, { id, pending });
   const url = new URL(`${BASE}/${method}`);
   url.search = new URLSearchParams({ ...params, redirect_link: `${location.origin}/phantom/${id}` }).toString();
-  window.location.assign(url.href);
-  return new Promise<never>(() => {});
+  if (direct) {
+    window.location.assign(url.href);
+    return new Promise<never>(() => {});
+  }
+  return new Promise<never>((_, reject) => {
+    rejectOpen = reject;
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { url: url.href, label: pending.kind === "signIn" ? "Giriş imzası" : pending.kind === "tx" ? pending.label : "Bağlantı" } }));
+  });
 }
 
 function encrypted(payload: Record<string, unknown>) {
@@ -193,7 +215,8 @@ export class PhantomDeeplinkAdapter extends BaseMessageSignerWalletAdapter<"Phan
         dapp_encryption_public_key: bs58.encode(dapp.publicKey),
         cluster: "devnet",
       },
-      { kind: "connect", returnPath: currentPath() }
+      { kind: "connect", returnPath: currentPath() },
+      true // connect only runs right after a tap (see recentGesture)
     );
   }
 

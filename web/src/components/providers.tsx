@@ -7,6 +7,7 @@ import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { useState, type ReactNode } from "react";
 import { needsDeeplink, PhantomDeeplinkAdapter } from "@/lib/phantom-deeplink";
 import { AuthProvider } from "./auth";
+import { PhantomSheet } from "./phantom-sheet";
 
 const endpoint = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
 
@@ -21,7 +22,10 @@ export function Providers({ children }: { children: ReactNode }) {
     <ConnectionProvider endpoint={endpoint}>
       <WalletProvider wallets={wallets} autoConnect>
         <WalletModalProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {children}
+            {wallets.length > 0 && <PhantomSheet />}
+          </AuthProvider>
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
