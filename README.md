@@ -18,7 +18,7 @@ Web app setup arrives in PLAN step 3.
 ## Status
 - [x] Anchor program written and type-checked (`cargo check -p kept`)
 - [x] Program tests
-- [ ] Devnet deploy + seed
+- [x] Devnet deploy + seed (program `7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK`)
 - [ ] Web app
 - [ ] Verifier + camera
 - [ ] Blinks
