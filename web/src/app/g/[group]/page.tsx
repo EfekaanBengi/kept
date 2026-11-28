@@ -316,11 +316,11 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
   );
 }
 
-/** Private groups: only the creator's browser knows the code, so only it can share the link. */
+/** Invite links before the start. Private groups: only the creator's browser knows the code. */
 function InvitePanel({ group }: { group: GroupView }) {
-  const { publicKey } = useWallet();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"link" | "blink" | null>(null);
   const [code, setCode] = useState<string | null>(null);
+  const now = useNow();
 
   useEffect(() => {
     // localStorage is only readable after mount.
@@ -328,28 +328,38 @@ function InvitePanel({ group }: { group: GroupView }) {
     setCode(loadInvite(group.address));
   }, [group.address]);
 
-  const isCreator = publicKey?.toBase58() === group.creator;
-  if (group.isPublic && !isCreator) return null;
+  // Invites only make sense before the start; private ones need the creator's saved code.
+  if (!now || phase(group, now) !== "upcoming") return null;
   if (!group.isPublic && !code) return null;
 
-  const link = `${window.location.origin}/join/${group.address}${code ? `?code=${code}` : ""}`;
-  async function copy() {
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
+  const query = code ? `?code=${encodeURIComponent(code)}` : "";
+  const link = `${window.location.origin}/join/${group.address}${query}`;
+  // Blink: any Solana Actions client (dial.to, wallets, X with a blink extension) renders a join card.
+  const action = `${window.location.origin}/api/actions/join/${group.address}${query}`;
+  const blink = `https://dial.to/?action=${encodeURIComponent(`solana-action:${action}`)}&cluster=devnet`;
+  async function copy(kind: "link" | "blink") {
+    await navigator.clipboard.writeText(kind === "link" ? link : blink);
+    setCopied(kind);
   }
 
   return (
     <div className="card flex flex-col gap-2">
-      <p className="font-medium">Davet linki</p>
+      <p className="font-medium">Davet et</p>
       {!group.isPublic && (
         <p className="text-sm text-muted">
           Davet kodu <strong className="font-mono text-fg">{code}</strong>. Sadece bu tarayıcıda saklı; linki şimdi paylaş.
         </p>
       )}
       <p className="break-all rounded-lg bg-bg p-2 font-mono text-xs">{link}</p>
-      <button type="button" onClick={copy} className="btn-primary self-start">
-        {copied ? "Kopyalandı ✓" : "Linki kopyala"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => copy("link")} className="btn-primary">
+          {copied === "link" ? "Kopyalandı ✓" : "Linki kopyala"}
+        </button>
+        <button type="button" onClick={() => copy("blink")} className="min-h-11 rounded-xl border border-accent px-4 text-sm font-semibold text-accent">
+          {copied === "blink" ? "Blink kopyalandı ✓" : "Blink linkini kopyala"}
+        </button>
+      </div>
+      <p className="text-xs text-muted">Blink linki X&apos;te ya da dial.to&apos;da &quot;Katıl&quot; kartı olarak açılır; oradan doğrudan katılınabilir.</p>
     </div>
   );
 }
