@@ -10,7 +10,8 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - Network: **devnet only**
 
 ## Commands
-- Program: `anchor build` then `anchor test`
+- Toolchain runs in Docker (`docker/Dockerfile`, container `soz-dev`, repo mounted at `/work`)
+- Program: `docker exec soz-dev sh -c "cd /work && anchor build"`; tests: `docker exec soz-dev sh /work/scripts/test.sh`
 - Quick Rust check: `cargo check -p kept`
 - Web: `cd web && npx tsc --noEmit && npm run lint && npm run build`
 - Dev server: `cd web && npm run dev -- --experimental-https` (camera needs HTTPS)
