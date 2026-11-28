@@ -57,7 +57,7 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - Accept only groups whose attestor, moderator and mint match the server config.
 - Attestor key and API keys are server-only (`import "server-only"`). Never commit `.env`; add new variables to `.env.example`.
 - The photo check follows the group's own task text (hash-verified group_meta), passed to the model as quoted data; categories (gym, study, reading, other) only add a hint.
-- UI copy is in Turkish; code, comments and docs are in English.
+- UI copy: English by default, Turkish via the EN/TR switch. Write UI and API strings in English through `t()` (`web/src/lib/i18n.ts`) and add the Turkish to `TR`; API errors go through `fail()`, which translates by the `kept_lang` cookie. Blinks stay English. Code, comments and docs are in English.
 
 ## Demo mode
 `DEMO_MODE=true` → short days, seeded as two groups (SPEC §6): a results group (`day_length = 60`) and a live check-in group (`day_length = 300`).

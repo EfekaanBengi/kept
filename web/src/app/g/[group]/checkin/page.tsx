@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SignInGate } from "@/components/sign-in-gate";
+import { t } from "@/lib/i18n";
 import { countdown } from "@/lib/format";
 import { setNextPending } from "@/lib/phantom-deeplink";
 import { postJson, txError, useApi } from "@/lib/use-api";
@@ -50,7 +51,7 @@ function CheckinCamera({ group }: { group: string }) {
     let cancelled = false;
     async function start() {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        setCameraError("Kamera için güvenli (https) bağlantı gerekiyor.");
+        setCameraError(t("The camera needs a secure (https) connection."));
         return;
       }
       try {
@@ -69,10 +70,10 @@ function CheckinCamera({ group }: { group: string }) {
         const name = e instanceof DOMException ? e.name : "";
         setCameraError(
           name === "NotAllowedError"
-            ? "Kamera izni verilmedi. Tarayıcı ayarlarından bu siteye kamera izni ver."
+            ? t("Camera permission was denied. Allow camera access for this site in your browser settings.")
             : name === "NotFoundError"
-              ? "Bu cihazda kamera bulunamadı."
-              : "Kamera açılamadı."
+              ? t("No camera found on this device.")
+              : t("Couldn't open the camera.")
         );
       }
     }
@@ -122,10 +123,10 @@ function CheckinCamera({ group }: { group: string }) {
     try {
       const res = await fetch("/api/checkin", { method: "POST", body: form });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error ?? "Gönderilemedi");
+      if (!res.ok) throw new Error(body?.error ?? t("Could not send"));
       result = body as Result;
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Gönderilemedi");
+      setMessage(e instanceof Error ? e.message : t("Could not send"));
       setStage("rejected");
       return;
     }
@@ -138,7 +139,7 @@ function CheckinCamera({ group }: { group: string }) {
     setStage("signing");
     setMessage(result.reason);
     try {
-      if (!signTransaction) throw new Error("Cüzdan imzalamayı desteklemiyor");
+      if (!signTransaction) throw new Error(t("This wallet can't sign transactions"));
       const tx = Transaction.from(Uint8Array.from(atob(result.transaction), (c) => c.charCodeAt(0)));
       // iPhone Safari: Phantom signs, then /phantom/[id] sends and confirms.
       setNextPending({
@@ -151,7 +152,7 @@ function CheckinCamera({ group }: { group: string }) {
       const sig = await connection.sendRawTransaction(signed.serialize());
       const latest = await connection.getLatestBlockhash("confirmed");
       const confirmation = await connection.confirmTransaction({ signature: sig, ...latest }, "confirmed");
-      if (confirmation.value.err) throw new Error("İşlem zincirde başarısız oldu");
+      if (confirmation.value.err) throw new Error(t("The transaction failed on-chain"));
       await postJson("/api/checkin/confirm", { group, day: code.day }).catch(() => undefined);
       setStage("done");
     } catch (e) {
@@ -160,21 +161,21 @@ function CheckinCamera({ group }: { group: string }) {
     }
   }
 
-  if (loading) return <p className="text-muted">Günün kodu alınıyor…</p>;
+  if (loading) return <p className="text-muted">{t("Getting today's code…")}</p>;
   if (codeError || !code) {
     return (
       <div className="card flex flex-col gap-3">
-        <p role="alert" className="text-danger">{codeError ?? "Kod alınamadı"}</p>
-        <Link href={`/g/${group}`} className="btn-primary self-start">Gruba dön</Link>
+        <p role="alert" className="text-danger">{codeError ?? t("Couldn't get the code")}</p>
+        <Link href={`/g/${group}`} className="btn-primary self-start">{t("Back to group")}</Link>
       </div>
     );
   }
   if (code.checkedInToday || stage === "done") {
     return (
       <div className="card flex flex-col gap-3">
-        <p className="text-lg font-semibold text-accent">Bugünkü check-in tamam ✓</p>
-        <p className="text-sm text-muted">Fotoğrafın kaydedildi. Yarın yeni bir kodla görüşürüz.</p>
-        <Link href={`/g/${group}`} className="btn-primary self-start">Gruba dön</Link>
+        <p className="text-lg font-semibold text-accent">{t("Today's check-in is done ✓")}</p>
+        <p className="text-sm text-muted">{t("Your photo is saved. See you tomorrow with a new code.")}</p>
+        <Link href={`/g/${group}`} className="btn-primary self-start">{t("Back to group")}</Link>
       </div>
     );
   }
@@ -183,10 +184,10 @@ function CheckinCamera({ group }: { group: string }) {
     <div className="flex flex-col gap-3">
       <div className="rounded-2xl bg-accent px-4 py-3 text-center text-white dark:text-black">
         <p className="text-xs font-medium uppercase tracking-wide opacity-80">
-          {code.day + 1}. gün · bugünün kodu
+          {t("Day {n} · today's code", { n: code.day + 1 })}
         </p>
         <p className="text-xl font-bold leading-snug">{code.instruction}</p>
-        {now > 0 && <p className="text-xs opacity-80">Günün bitmesine {countdown(code.dayEndsAt - now)}</p>}
+        {now > 0 && <p className="text-xs opacity-80">{t("Day ends in {time}", { time: countdown(code.dayEndsAt - now) })}</p>}
       </div>
 
       {stage === "camera" && (
@@ -204,42 +205,42 @@ function CheckinCamera({ group }: { group: string }) {
                 style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} />
               <button type="button" onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}
                 className="absolute top-3 right-3 min-h-11 rounded-full bg-black/60 px-4 text-sm font-medium text-white">
-                Kamerayı çevir
+                {t("Flip camera")}
               </button>
             </div>
           )}
           <button type="button" onClick={capture} disabled={!!cameraError} className="btn-primary min-h-14 text-base">
-            Fotoğraf çek
+            {t("Take photo")}
           </button>
           <p className="text-center text-xs text-muted">
-            Fotoğraf bu ekrandan canlı çekilir; galeriden seçilemez. Görevi yaparken çek: {code.task}.
+            {t("Photos are taken live on this screen; no gallery uploads. Take it while doing the task: {task}.", { task: code.task })}
           </p>
         </>
       )}
 
       {photo && stage !== "camera" && (
         // eslint-disable-next-line @next/next/no-img-element -- local blob preview, not an optimisable image
-        <img src={photo.url} alt="Çekilen fotoğraf" className="w-full rounded-2xl object-cover" style={{ maxHeight: "50vh" }} />
+        <img src={photo.url} alt={t("Captured photo")} className="w-full rounded-2xl object-cover" style={{ maxHeight: "50vh" }} />
       )}
 
       {stage === "preview" && (
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={retake} className="min-h-12 rounded-xl border border-line font-semibold">
-            Tekrar çek
+            {t("Retake")}
           </button>
           <button type="button" onClick={submit} className="btn-primary min-h-12">
-            Gönder
+            {t("Submit")}
           </button>
         </div>
       )}
-      {stage === "checking" && <p className="text-center text-muted">Fotoğraf kontrol ediliyor…</p>}
+      {stage === "checking" && <p className="text-center text-muted">{t("Checking your photo…")}</p>}
       {stage === "signing" && (
-        <p className="text-center text-muted">Onaylandı ✓ Şimdi cüzdanında check-in işlemini onayla…</p>
+        <p className="text-center text-muted">{t("Approved ✓ Now approve the check-in in your wallet…")}</p>
       )}
       {stage === "rejected" && (
         <div className="card flex flex-col gap-3">
           <p role="alert" className="text-danger">{message}</p>
-          <button type="button" onClick={retake} className="btn-primary self-start">Tekrar çek</button>
+          <button type="button" onClick={retake} className="btn-primary self-start">{t("Retake")}</button>
         </div>
       )}
     </div>
@@ -252,9 +253,9 @@ export default function CheckinPage() {
     <section className="mx-auto flex w-full max-w-md flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Check-in</h1>
-        <Link href={`/g/${group}`} className="text-sm text-muted underline">Gruba dön</Link>
+        <Link href={`/g/${group}`} className="text-sm text-muted underline">{t("Back to group")}</Link>
       </div>
-      <SignInGate reason="Fotoğraf göndermek için giriş yap.">
+      <SignInGate reason={t("Sign in to post a photo.")}>
         <CheckinCamera group={group} />
       </SignInGate>
     </section>

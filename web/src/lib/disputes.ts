@@ -3,6 +3,7 @@ import { PublicKey } from "@solana/web3.js";
 import { chain, groupTask, isTrusted, trusted } from "./chain";
 import { chainNow, checkinAddress, memberAddress } from "./checkin-tx";
 import { dailyCode } from "./daily-code";
+import type { Locale } from "./i18n";
 import { PROGRAM_ID } from "./program";
 import { supabase } from "./supabase";
 import { adviseDispute, type DisputeAdvice } from "./vision";
@@ -47,14 +48,14 @@ export type FeedItem = {
  * on-chain Checkin carries the same photo hash are shown, and pending rows that
  * match are marked confirmed here, so skipping /api/checkin/confirm hides nothing.
  */
-export async function groupFeed(groupAddress: string, viewer: string): Promise<{ items: FeedItem[] } | { error: string; status: number }> {
+export async function groupFeed(groupAddress: string, viewer: string, locale: Locale = "en"): Promise<{ items: FeedItem[] } | { error: string; status: number }> {
   const { program, connection } = chain();
   const group = new PublicKey(groupAddress);
   const g = await program.account.group.fetchNullable(group);
-  if (!g || !isTrusted(g)) return { error: "Grup bulunamadı", status: 404 };
+  if (!g || !isTrusted(g)) return { error: "Group not found", status: 404 };
   const viewerKey = new PublicKey(viewer);
   if (!(await connection.getAccountInfo(memberAddress(group, viewerKey)))) {
-    return { error: "Fotoğrafları sadece grup üyeleri görebilir", status: 403 };
+    return { error: "Only group members can see the photos", status: 403 };
   }
 
   const db = supabase();
@@ -92,7 +93,7 @@ export async function groupFeed(groupAddress: string, viewer: string): Promise<{
       user: x.row.user_pubkey,
       nickname: names.get(x.row.user_pubkey) ?? null,
       day: x.row.day,
-      instruction: dailyCode(groupAddress, x.row.day, x.row.user_pubkey).instruction,
+      instruction: dailyCode(groupAddress, x.row.day, x.row.user_pubkey, locale).instruction,
       photoUrl: await signedUrl(x.row.photo_path),
       submittedTs: Number(x.account.submittedTs),
       flagEndsAt: Number(x.account.submittedTs) + dayLength,
@@ -124,7 +125,7 @@ export type ReviewItem = {
 };
 
 /** Disputed, unresolved check-ins whose moderator deadline has not passed. */
-export async function openDisputes(): Promise<ReviewItem[]> {
+export async function openDisputes(locale: Locale = "en"): Promise<ReviewItem[]> {
   const { program } = chain();
   const now = await chainNow();
   const all = await program.account.checkin.all();
@@ -154,7 +155,7 @@ export async function openDisputes(): Promise<ReviewItem[]> {
       .match({ group_pubkey: groupAddress, user_pubkey: user, day: c.account.day, sha256: sha })
       .maybeSingle();
     const { data: reasons } = await supabase().from("flag_reasons").select("reason").eq("checkin_pubkey", c.publicKey.toBase58());
-    const code = dailyCode(groupAddress, c.account.day, user);
+    const code = dailyCode(groupAddress, c.account.day, user, locale);
     let advice = (row?.ai_review as DisputeAdvice | null) ?? null;
     if (!advice && row?.photo_path) {
       const task = await groupTask(groupAddress, g.metadataHash);

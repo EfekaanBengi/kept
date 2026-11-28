@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { shortAddress, useAuth } from "./auth";
 import { TopNav } from "./nav";
+import { LanguageSwitch } from "./locale";
+import { t } from "@/lib/i18n";
 
 const subscribe = () => () => {};
 const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -30,7 +32,7 @@ export function Header() {
   if (mobile && !hasWallet) {
     action = (
       <a href={phantomLink()} className="btn-primary">
-        Phantom&apos;da aç
+        {t("Open in Phantom")}
       </a>
     );
   } else if (connected && status === "signedOut") {
@@ -41,7 +43,7 @@ export function Header() {
           <WalletMultiButton />
         </div>
         <button type="button" onClick={signIn} disabled={busy} className="btn-primary">
-          {busy ? "İmza bekleniyor…" : "Giriş yap"}
+          {busy ? t("Waiting for signature…") : t("Sign in")}
         </button>
       </div>
     );
@@ -52,7 +54,7 @@ export function Header() {
       </Link>
     );
   } else {
-    action = <WalletMultiButton>Cüzdan bağla</WalletMultiButton>;
+    action = <WalletMultiButton>{t("Connect wallet")}</WalletMultiButton>;
   }
 
   return (
@@ -64,7 +66,10 @@ export function Header() {
           </Link>
           <TopNav />
         </div>
-        {action}
+        <div className="flex items-center gap-2">
+          <LanguageSwitch />
+          {action}
+        </div>
       </div>
     </header>
   );

@@ -16,6 +16,7 @@ import { txError, useApi } from "@/lib/use-api";
 import { useNow } from "@/lib/use-now";
 import { loadInvite, memberPda, MINT, MODERATOR, useKeptProgram, vaultPda } from "@/lib/use-program";
 import { useBalances } from "@/lib/use-token-balance";
+import { t } from "@/lib/i18n";
 
 type Detail = { group: GroupView; members: MemberView[] };
 
@@ -24,8 +25,8 @@ export default function GroupPage() {
   const { data, error, loading, reload } = useApi<Detail>(`/api/groups/${address}`);
   const now = useNow();
 
-  if (loading) return <p className="text-muted">Grup yükleniyor…</p>;
-  if (error || !data) return <p role="alert" className="text-danger">{error ?? "Grup bulunamadı"}</p>;
+  if (loading) return <p className="text-muted">{t("Loading group…")}</p>;
+  if (error || !data) return <p role="alert" className="text-danger">{error ?? t("Group not found")}</p>;
 
   const { group, members } = data;
   const p = now ? phase(group, now) : "upcoming";
@@ -36,26 +37,26 @@ export default function GroupPage() {
     <section className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <span className="self-start rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
-          {PHASE_LABEL[p]}{p === "active" && ` · ${day + 1}. gün`}
+          {t(PHASE_LABEL[p])}{p === "active" && ` · ${t("Day {n}", { n: day + 1 })}`}
         </span>
         <h1 className="text-2xl font-bold">{group.title}</h1>
         <p className="text-muted">{group.task}</p>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Pot" value={usdc(group.totalDeposited)} strong />
-        <Stat label="Giriş ücreti" value={usdc(group.entryAmount)} />
-        <Stat label="Üyeler" value={`${group.memberCount}/${group.maxMembers}`} />
-        <Stat label="Hedef" value={`${group.requiredCheckins}/${group.totalDays} gün`} />
+        <Stat label={t("Pot")} value={usdc(group.totalDeposited)} strong />
+        <Stat label={t("Entry fee")} value={usdc(group.entryAmount)} />
+        <Stat label={t("Members")} value={`${group.memberCount}/${group.maxMembers}`} />
+        <Stat label={t("Goal")} value={t("{a}/{b} days", { a: group.requiredCheckins, b: group.totalDays })} />
       </dl>
 
       <div className="card flex flex-col gap-1 text-sm">
         <p>
-          <span className="text-muted">Başlangıç:</span> {dateTime(group.startTs)}
-          {p === "upcoming" && now > 0 && <> · {countdown(group.startTs - now)} kaldı</>}
+          <span className="text-muted">{t("Start:")}</span> {dateTime(group.startTs)}
+          {p === "upcoming" && now > 0 && <> · {t("{time} left", { time: countdown(group.startTs - now) })}</>}
         </p>
-        <p><span className="text-muted">Bitiş:</span> {dateTime(end)} · bir gün {duration(group.dayLength)}</p>
-        <p className="text-muted">Ödemeler bitişten {duration(2 * group.dayLength)} sonra açılır (itiraz ve moderatör süresi).</p>
+        <p><span className="text-muted">{t("End:")}</span> {dateTime(end)} · {t("1 day = {d}", { d: duration(group.dayLength) })}</p>
+        <p className="text-muted">{t("Payouts open {d} after the end (time for disputes and the moderator).", { d: duration(2 * group.dayLength) })}</p>
       </div>
 
       {(p === "reviewing" || p === "claimable") && <ResultsCard group={group} members={members} />}
@@ -63,8 +64,8 @@ export default function GroupPage() {
       <InvitePanel group={group} />
 
       <div className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Üyeler</h2>
-        {members.length === 0 && <p className="text-muted">Henüz kimse katılmadı.</p>}
+        <h2 className="text-lg font-semibold">{t("Members")}</h2>
+        {members.length === 0 && <p className="text-muted">{t("Nobody has joined yet.")}</p>}
         <ul className="flex flex-col gap-2">
           {members.map((m) => (
             <li key={m.user} className="card flex flex-col gap-2 py-3">
@@ -86,7 +87,7 @@ export default function GroupPage() {
       <p className="text-xs text-muted">
         <a className="underline" target="_blank" rel="noreferrer"
           href={`https://explorer.solana.com/address/${group.address}?cluster=devnet`}>
-          Grubu Solana Explorer&apos;da gör
+          {t("View the group on Solana Explorer")}
         </a>
       </p>
     </section>
@@ -124,7 +125,7 @@ function JoinPanel({ group, members, open, onJoined }: {
   const membership = wallet ? members.find((m) => m.user === wallet) : undefined;
   if (membership) return <MemberPanel group={group} member={membership} />;
   if (!open) return null;
-  if (group.memberCount >= group.maxMembers) return <div className="card text-muted">Grup dolu.</div>;
+  if (group.memberCount >= group.maxMembers) return <div className="card text-muted">{t("The group is full.")}</div>;
 
   const isModerator = wallet === MODERATOR;
   const lowUsdc = balances !== null && balances.usdc < group.entryAmount;
@@ -132,13 +133,13 @@ function JoinPanel({ group, members, open, onJoined }: {
 
   async function join() {
     if (!program || !publicKey) return;
-    if (!group.isPublic && !code.trim()) return setError("Davet kodunu gir");
+    if (!group.isPublic && !code.trim()) return setError(t("Enter the invite code"));
     setBusy(true);
     setError(null);
     try {
       const groupKey = new PublicKey(group.address);
       const userToken = getAssociatedTokenAddressSync(MINT, publicKey);
-      setNextPending({ kind: "tx", label: "Katılma", returnPath: location.pathname });
+      setNextPending({ kind: "tx", label: "Join", returnPath: location.pathname });
       await program.methods
         .joinGroup(group.isPublic ? null : code.trim())
         .accountsPartial({
@@ -161,30 +162,29 @@ function JoinPanel({ group, members, open, onJoined }: {
   }
 
   return (
-    <SignInGate reason="Katılmak için giriş yap.">
+    <SignInGate reason={t("Sign in to join.")}>
       <div className="card flex flex-col gap-3">
         <p>
-          Katılınca <strong>{usdc(group.entryAmount)}</strong> kasaya kilitlenir. Görevi tamamlayanlar potu paylaşır;
-          kimse tamamlamazsa herkes parasını geri alır.
+          {t("Joining locks {amount} in the vault. Those who finish split the pot; if nobody finishes, everyone gets their money back.", { amount: usdc(group.entryAmount) })}
         </p>
         {!group.isPublic && (
           <input className="input" value={code} onChange={(e) => setCode(e.target.value)}
-            placeholder="Davet kodu" autoCapitalize="none" autoComplete="off" />
+            placeholder={t("Invite code")} autoCapitalize="none" autoComplete="off" />
         )}
         {isModerator ? (
           <p className="text-sm text-danger">
-            Bu cüzdan moderatör, gruplara katılamaz. Katılmak için Phantom&apos;da başka bir hesaba geç.
+            {t("This wallet is the moderator and can't join groups. Switch to another account in Phantom to join.")}
           </p>
         ) : (
           <>
             {(lowUsdc || lowSol) && (
               <div className="flex flex-col gap-2 rounded-xl bg-accent-soft p-3 text-sm">
-                <p>{lowUsdc ? "Cüzdanında yeterli test USDC yok." : "İşlem ücreti için biraz devnet SOL gerekiyor."}</p>
+                <p>{lowUsdc ? t("Your wallet doesn't have enough test USDC.") : t("You need a little devnet SOL for the fee.")}</p>
                 <FaucetButton onDone={reloadBalances} />
               </div>
             )}
             <button type="button" onClick={join} disabled={busy || !me || lowUsdc} className="btn-primary">
-              {busy ? "Cüzdan onayı bekleniyor…" : `Katıl · ${usdc(group.entryAmount)}`}
+              {busy ? t("Waiting for wallet approval…") : t("Join · {amount}", { amount: usdc(group.entryAmount) })}
             </button>
           </>
         )}
@@ -201,19 +201,20 @@ function MemberPanel({ group, member }: { group: GroupView; member: MemberView }
   const day = now ? currentDay(group, now) : 0;
   const feed = (
     <Link href={`/g/${group.address}/feed`} className="min-h-11 rounded-xl border border-line px-4 py-3 text-center text-sm font-semibold">
-      🖼️ Fotoğraflar ve itiraz
+      🖼️ {t("Photos and disputes")}
     </Link>
   );
   if (p === "upcoming") {
-    return <div className="card font-medium text-accent">Bu gruptasın ✓ Grup başlayınca her gün buradan fotoğraf atacaksın.</div>;
+    return <div className="card font-medium text-accent">{t("You're in ✓ Once the group starts, post your photo here every day.")}</div>;
   }
   if (p === "claimable") return <ClaimPanel group={group} member={member} />;
   if (p === "reviewing") {
     return (
       <div className="flex flex-col gap-3">
         <div className="card text-sm">
-          Meydan okuma bitti. Son fotoğraflar için itiraz ve moderatör süresi sürüyor; ödemeler{" "}
-          {countdown(group.startTs + (group.totalDays + 2) * group.dayLength - now)} sonra açılacak.
+          {t("The challenge is over. The last photos can still be disputed; payouts open in {time}.", {
+            time: countdown(group.startTs + (group.totalDays + 2) * group.dayLength - now),
+          })}
         </div>
         {feed}
       </div>
@@ -222,10 +223,10 @@ function MemberPanel({ group, member }: { group: GroupView; member: MemberView }
   return (
     <div className="flex flex-col gap-3">
       {member.lastDay === day ? (
-        <div className="card font-medium text-accent">Bugünkü check-in tamam ✓ ({member.checkinCount}/{group.requiredCheckins})</div>
+        <div className="card font-medium text-accent">{t("Today's check-in is done ✓")} ({member.checkinCount}/{group.requiredCheckins})</div>
       ) : (
         <Link href={`/g/${group.address}/checkin`} className="btn-primary min-h-14 text-base">
-          📸 Bugünün fotoğrafını çek
+          📸 {t("Take today's photo")}
         </Link>
       )}
       {feed}
@@ -242,16 +243,16 @@ function ResultsCard({ group, members }: { group: GroupView; members: MemberView
   const winners = members.filter((m) => m.completed);
   return (
     <div className="card flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Sonuçlar</h2>
+      <h2 className="text-lg font-semibold">{t("Results")}</h2>
       {group.completedCount > 0 ? (
         <>
           <p>
-            <strong>{group.completedCount}</strong> kişi sözünü tuttu. Kişi başı <strong className="text-accent">{usdc(payout(group))}</strong>.
+            {t("{n} kept their word. {amount} each.", { n: group.completedCount, amount: usdc(payout(group)) })}
           </p>
-          <p className="text-sm text-muted">Kazananlar: {winners.map((m) => m.nickname ?? shortAddress(m.user)).join(", ")}</p>
+          <p className="text-sm text-muted">{t("Winners:")} {winners.map((m) => m.nickname ?? shortAddress(m.user)).join(", ")}</p>
         </>
       ) : (
-        <p>Kimse hedefe ulaşmadı; herkes giriş ücretini ({usdc(group.entryAmount)}) geri alır.</p>
+        <p>{t("Nobody reached the goal; everyone gets the entry fee ({amount}) back.", { amount: usdc(group.entryAmount) })}</p>
       )}
     </div>
   );
@@ -268,25 +269,25 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
   if (member.claimed || signature) {
     return (
       <div className="card flex flex-col gap-1 font-medium text-accent">
-        Payını aldın ✓
+        {t("You claimed your share ✓")}
         {signature && (
           <a className="text-sm underline" target="_blank" rel="noreferrer" href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`}>
-            İşlemi Solana Explorer&apos;da gör
+            {t("View the transaction on Solana Explorer")}
           </a>
         )}
       </div>
     );
   }
-  if (!eligible) return <div className="card text-muted">Bu sefer hedefe ulaşamadın; ödeme alamıyorsun.</div>;
+  if (!eligible) return <div className="card text-muted">{t("You didn't reach the goal this time, so there's no payout for you.")}</div>;
 
   async function claim() {
-    if (!program || !publicKey) return setError("Cüzdanını bağla");
+    if (!program || !publicKey) return setError(t("Connect your wallet"));
     setBusy(true);
     setError(null);
     try {
       const groupKey = new PublicKey(group.address);
       const userToken = getAssociatedTokenAddressSync(MINT, publicKey);
-      setNextPending({ kind: "tx", label: "Payımı al", returnPath: location.pathname });
+      setNextPending({ kind: "tx", label: "Claim my share", returnPath: location.pathname });
       const sig = await program.methods
         .claim()
         .accountsPartial({
@@ -309,7 +310,7 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={claim} disabled={busy} className="btn-primary min-h-14 text-base">
-        {busy ? "Cüzdan onayı bekleniyor…" : `💰 Payımı al · ${usdc(payout(group))}`}
+        {busy ? t("Waiting for wallet approval…") : t("💰 Claim my share · {amount}", { amount: usdc(payout(group)) })}
       </button>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
@@ -346,22 +347,22 @@ function InvitePanel({ group }: { group: GroupView }) {
 
   return (
     <div className="card flex flex-col gap-2">
-      <p className="font-medium">Davet et</p>
+      <p className="font-medium">{t("Invite")}</p>
       {!group.isPublic && (
         <p className="text-sm text-muted">
-          Davet kodu <strong className="font-mono text-fg">{code}</strong>. Sadece bu tarayıcıda saklı; linki şimdi paylaş.
+          {t("Invite code")} <strong className="font-mono text-fg">{code}</strong>. {t("It's only stored in this browser; share the link now.")}
         </p>
       )}
       <p className="break-all rounded-lg bg-bg p-2 font-mono text-xs">{link}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => copy("link")} className="btn-primary">
-          {copied === "link" ? "Kopyalandı ✓" : "Linki kopyala"}
+          {copied === "link" ? t("Copied ✓") : t("Copy link")}
         </button>
         <button type="button" onClick={() => copy("blink")} className="min-h-11 rounded-xl border border-accent px-4 text-sm font-semibold text-accent">
-          {copied === "blink" ? "Action adresi kopyalandı ✓" : "Solana Action adresini kopyala"}
+          {copied === "blink" ? t("Action URL copied ✓") : t("Copy Solana Action URL")}
         </button>
       </div>
-      <p className="text-xs text-muted">Davet linki aynı zamanda bir Blink: Blink destekleyen cüzdanlarda ve X&apos;te &quot;Katıl&quot; kartı olarak açılır.</p>
+      <p className="text-xs text-muted">{t("The invite link is also a Blink: it opens as a “Join” card in Blink-aware wallets and on X.")}</p>
     </div>
   );
 }

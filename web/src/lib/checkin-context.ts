@@ -22,16 +22,16 @@ export async function checkinContext(groupAddress: string, wallet: string): Prom
   const group = new PublicKey(groupAddress);
   const user = new PublicKey(wallet);
   const g = await program.account.group.fetchNullable(group);
-  if (!g || !isTrusted(g)) return { ok: false, status: 404, error: "Grup bulunamadı" };
+  if (!g || !isTrusted(g)) return { ok: false, status: 404, error: "Group not found" };
   const member = memberAddress(group, user);
-  if (!(await connection.getAccountInfo(member))) return { ok: false, status: 403, error: "Bu grubun üyesi değilsin" };
+  if (!(await connection.getAccountInfo(member))) return { ok: false, status: 403, error: "You're not a member of this group" };
 
   const now = await chainNow();
   const start = Number(g.startTs);
   const length = Number(g.dayLength);
-  if (now < start) return { ok: false, status: 409, error: "Grup henüz başlamadı" };
+  if (now < start) return { ok: false, status: 409, error: "The group hasn't started yet" };
   const day = Math.floor((now - start) / length);
-  if (day >= g.totalDays) return { ok: false, status: 409, error: "Meydan okuma bitti" };
+  if (day >= g.totalDays) return { ok: false, status: 409, error: "The challenge is over" };
   const checkedInToday = !!(await connection.getAccountInfo(checkinAddress(member, day)));
   const task = await groupTask(groupAddress, g.metadataHash);
   return { ok: true, group, user, day, totalDays: g.totalDays, dayEndsAt: start + (day + 1) * length, checkedInToday, task };

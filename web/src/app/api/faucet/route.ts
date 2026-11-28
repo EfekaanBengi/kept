@@ -20,9 +20,9 @@ const SOL_GIFT = 0.05 * LAMPORTS_PER_SOL;
  * devnet SOL for fees. Only wallets below the thresholds get anything.
  */
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return fail(403, "Geçersiz istek");
+  if (!sameOrigin(request)) return fail(403, "Invalid request");
   const wallet = await getSessionWallet();
-  if (!wallet) return fail(401, "Giriş yapılmadı");
+  if (!wallet) return fail(401, "Not signed in");
 
   try {
     const { connection } = chain();
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     if (sol < SOL_BELOW) {
       tx.add(SystemProgram.transfer({ fromPubkey: faucet.publicKey, toPubkey: user, lamports: SOL_GIFT }));
     }
-    if (!tx.instructions.length) return fail(429, "Bakiyen yeterli, şimdilik test parası gerekmiyor");
+    if (!tx.instructions.length) return fail(429, "Your balance is fine; no test funds needed for now");
 
     const signature = await connection.sendTransaction(tx, [faucet]);
     const latest = await connection.getLatestBlockhash("confirmed");
@@ -52,6 +52,6 @@ export async function POST(request: Request) {
     return json({ signature, tokens: tokens < TOP_UP_BELOW, sol: sol < SOL_BELOW });
   } catch (e) {
     console.error("POST /api/faucet", e);
-    return fail(502, "Test parası gönderilemedi, biraz sonra tekrar dene");
+    return fail(502, "Could not send test funds, try again shortly");
   }
 }
