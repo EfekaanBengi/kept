@@ -17,6 +17,7 @@ import {
 import { PublicKey, Transaction, type TransactionVersion } from "@solana/web3.js";
 import bs58 from "bs58";
 import nacl from "tweetnacl";
+import { t } from "./i18n";
 
 const BASE = "https://phantom.com/ul/v1";
 const STATE_KEY = "kept:phantom";
@@ -79,10 +80,10 @@ export function loadState(): State | null {
 
 export function saveConnection(phantomPublicKey: string, data: string, nonce: string) {
   const state = loadState();
-  if (!state) throw new Error("Bağlantı bilgisi bulunamadı, tekrar bağlan");
+  if (!state) throw new Error(t("Connection info not found, connect again"));
   const shared = nacl.box.before(bs58.decode(phantomPublicKey), bs58.decode(state.dappSecret));
   const opened = nacl.box.open.after(bs58.decode(data), bs58.decode(nonce), shared);
-  if (!opened) throw new Error("Phantom yanıtı çözülemedi");
+  if (!opened) throw new Error(t("Couldn't decode Phantom's response"));
   const { public_key, session } = JSON.parse(new TextDecoder().decode(opened));
   save(STATE_KEY, { ...state, sharedSecret: bs58.encode(shared), session, publicKey: public_key });
   return public_key as string;
@@ -90,9 +91,9 @@ export function saveConnection(phantomPublicKey: string, data: string, nonce: st
 
 export function decryptResponse<T>(data: string, nonce: string): T {
   const state = loadState();
-  if (!state?.sharedSecret) throw new Error("Oturum bulunamadı, tekrar bağlan");
+  if (!state?.sharedSecret) throw new Error(t("Session not found, connect again"));
   const opened = nacl.box.open.after(bs58.decode(data), bs58.decode(nonce), bs58.decode(state.sharedSecret));
-  if (!opened) throw new Error("Phantom yanıtı çözülemedi");
+  if (!opened) throw new Error(t("Couldn't decode Phantom's response"));
   return JSON.parse(new TextDecoder().decode(opened)) as T;
 }
 
@@ -124,7 +125,7 @@ function go(method: string, params: Record<string, string>, pending: Pending, di
   }
   return new Promise<never>((_, reject) => {
     rejectOpen = reject;
-    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { url: url.href, label: pending.kind === "signIn" ? "Giriş imzası" : pending.kind === "tx" ? pending.label : "Bağlantı" } }));
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { url: url.href, label: pending.kind === "signIn" ? "Sign-in signature" : pending.kind === "tx" ? pending.label : "Connection" } }));
   });
 }
 
@@ -247,7 +248,7 @@ export class PhantomDeeplinkAdapter extends BaseMessageSignerWalletAdapter<"Phan
 
   async signMessage(message: Uint8Array): Promise<Uint8Array> {
     if (!this._publicKey) throw new WalletNotConnectedError();
-    const pending = takeNextPending({ kind: "tx", returnPath: currentPath(), label: "İmza" });
+    const pending = takeNextPending({ kind: "tx", returnPath: currentPath(), label: "Signature" });
     return go("signMessage", encrypted({ message: bs58.encode(message) }), pending);
   }
 
@@ -257,7 +258,7 @@ export class PhantomDeeplinkAdapter extends BaseMessageSignerWalletAdapter<"Phan
     if (!this._publicKey) throw new WalletNotConnectedError();
     const tx = transaction as unknown as Transaction;
     const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
-    const pending = takeNextPending({ kind: "tx", returnPath: currentPath(), label: "İşlem" });
+    const pending = takeNextPending({ kind: "tx", returnPath: currentPath(), label: "Transaction" });
     return go("signTransaction", encrypted({ transaction: bs58.encode(serialized) }), pending);
   }
 }

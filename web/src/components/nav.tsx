@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { t } from "@/lib/i18n";
 
 export const NAV_ITEMS = [
-  { href: "/", label: "Keşfet", icon: "M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Zm10.5 3-5.2-5.2" },
-  { href: "/groups", label: "Gruplarım", icon: "M4 6h16M4 12h16M4 18h10" },
-  { href: "/create", label: "Oluştur", icon: "M12 5v14M5 12h14" },
-  { href: "/profile", label: "Profil", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0" },
+  { href: "/", label: "Explore", icon: "M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Zm10.5 3-5.2-5.2" },
+  { href: "/groups", label: "My groups", icon: "M4 6h16M4 12h16M4 18h10" },
+  { href: "/create", label: "Create", icon: "M12 5v14M5 12h14" },
+  { href: "/profile", label: "Profile", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0" },
 ] as const;
 
 const isActive = (pathname: string, href: string) =>
@@ -18,7 +19,7 @@ export function BottomNav() {
   const pathname = usePathname();
   return (
     <nav
-      aria-label="Ana menü"
+      aria-label={t("Main menu")}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
@@ -37,7 +38,7 @@ export function BottomNav() {
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d={item.icon} />
                 </svg>
-                {item.label}
+                {t(item.label)}
               </Link>
             </li>
           );
@@ -51,7 +52,7 @@ export function BottomNav() {
 export function TopNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Ana menü" className="hidden md:block">
+    <nav aria-label={t("Main menu")} className="hidden md:block">
       <ul className="flex gap-1">
         {NAV_ITEMS.map((item) => (
           <li key={item.href}>
@@ -62,7 +63,7 @@ export function TopNav() {
                 isActive(pathname, item.href) ? "bg-accent-soft text-accent" : "text-muted hover:text-fg"
               }`}
             >
-              {item.label}
+              {t(item.label)}
             </Link>
           </li>
         ))}

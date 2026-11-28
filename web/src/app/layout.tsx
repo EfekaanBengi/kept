@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Kept",
-  description: "Sözünü tut, potu paylaş.",
+  description: "Keep your promise, split the pot.",
 };
 
 export const viewport: Viewport = {
@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <Providers>
           {/* These read the URL, which Cache Components only allows inside Suspense. */}
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <OnboardingRedirect />
           </Suspense>
           <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 md:pb-10">
-            <Suspense fallback={<p className="text-muted">Yükleniyor…</p>}>{children}</Suspense>
+            <Suspense fallback={<p className="text-muted">Loading…</p>}>{children}</Suspense>
           </main>
           <Suspense>
             <BottomNav />

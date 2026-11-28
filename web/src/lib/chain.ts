@@ -56,7 +56,7 @@ export async function groupTask(group: string, onChainHash: number[]): Promise<T
   const { data } = await supabase().from("group_meta").select("task,category,metadata_hash").eq("group_pubkey", group).maybeSingle();
   const valid = !!data && data.metadata_hash === Buffer.from(onChainHash).toString("hex");
   const category = valid && isCategory(data.category) ? data.category : "gym";
-  return { text: valid && data.task ? data.task : CATEGORIES[category].task || "Her gün spor yap", category };
+  return { text: valid && data.task ? data.task : CATEGORIES[category].task || "Work out every day", category };
 }
 
 export const metadataHash = (title: string, task: string, category: string) =>
@@ -80,7 +80,7 @@ function toView(address: PublicKey, g: GroupAccount, meta?: Meta): GroupView {
   return {
     address: address.toBase58(),
     creator: g.creator.toBase58(),
-    title: valid ? meta.title : "İsimsiz grup",
+    title: valid ? meta.title : "Untitled group",
     task: valid ? meta.task : "",
     category: valid ? meta.category : "gym",
     entryAmount: Number(g.entryAmount),

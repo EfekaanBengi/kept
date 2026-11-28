@@ -11,12 +11,12 @@ export async function GET(request: NextRequest) {
   try {
     if (mine) {
       const wallet = await getSessionWallet();
-      if (!wallet) return fail(401, "Giriş yapılmadı");
+      if (!wallet) return fail(401, "Not signed in");
       return json(await walletGroups(new PublicKey(wallet)));
     }
     return json({ groups: await publicGroups() });
   } catch (e) {
     console.error("GET /api/groups", e);
-    return fail(502, "Gruplar okunamadı, biraz sonra tekrar dene");
+    return fail(502, "Could not load groups, try again shortly");
   }
 }

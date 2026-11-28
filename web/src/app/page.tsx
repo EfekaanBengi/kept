@@ -7,6 +7,7 @@ import { phase } from "@/lib/format";
 import type { GroupView } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { useNow } from "@/lib/use-now";
+import { t } from "@/lib/i18n";
 
 /** Accepts a full invite link or just the group address. */
 function inviteTarget(input: string): string | null {
@@ -42,34 +43,34 @@ export default function ExplorePage() {
   return (
     <section className="flex flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-bold">Keşfet</h1>
+        <h1 className="text-2xl font-bold">{t("Explore")}</h1>
         <p className="text-muted">
-          Herkes aynı giriş ücretini yatırır, her gün kanıt fotoğrafı atar. Sözünü tutanlar potu paylaşır.
+          {t("Everyone pays the same entry and posts a proof photo every day. Those who keep their word split the pot.")}
         </p>
       </div>
 
       <form onSubmit={openInvite} className="card flex flex-col gap-2 sm:flex-row sm:items-center">
         <label htmlFor="invite" className="text-sm font-medium sm:w-36 sm:shrink-0">
-          Davet linkim var
+          {t("I have an invite link")}
         </label>
         <input
           id="invite"
           className="input"
           value={invite}
           onChange={(e) => setInvite(e.target.value)}
-          placeholder="Linki yapıştır"
+          placeholder={t("Paste the link")}
           autoComplete="off"
         />
         <button type="submit" className="btn-primary sm:shrink-0">
-          Aç
+          {t("Open")}
         </button>
-        {inviteError && <p role="alert" className="text-sm text-danger">Bu bir davet linkine benzemiyor</p>}
+        {inviteError && <p role="alert" className="text-sm text-danger">{t("That doesn't look like an invite link")}</p>}
       </form>
 
-      {loading && <p className="text-muted">Gruplar yükleniyor…</p>}
+      {loading && <p className="text-muted">{t("Loading groups…")}</p>}
       {error && <p role="alert" className="text-danger">{error}</p>}
       {data && groups.length === 0 && (
-        <div className="card text-muted">Şu an katılınabilecek açık grup yok. İlkini sen oluştur!</div>
+        <div className="card text-muted">{t("No open groups to join right now. Create the first one!")}</div>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {groups.map((g) => <GroupCard key={g.address} group={g} />)}

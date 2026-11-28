@@ -1,19 +1,22 @@
+import { currentLocale, intlLocale, t } from "./i18n";
 import type { GroupView } from "./types";
 
 export const TOKEN_DECIMALS = 6;
 const UNIT = 10 ** TOKEN_DECIMALS;
 
 export const usdc = (base: number) =>
-  `${(base / UNIT).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} USDC`;
+  `${(base / UNIT).toLocaleString(intlLocale(currentLocale()), { maximumFractionDigits: 2 })} USDC`;
 
 export const dateTime = (unixSeconds: number) =>
-  new Date(unixSeconds * 1000).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" });
+  new Date(unixSeconds * 1000).toLocaleString(intlLocale(currentLocale()), { dateStyle: "medium", timeStyle: "short" });
+
+const count = (n: number, one: string, many: string) => t(n === 1 ? one : many, { n });
 
 export function duration(seconds: number): string {
-  if (seconds % 86400 === 0) return `${seconds / 86400} gün`;
-  if (seconds % 3600 === 0) return `${seconds / 3600} saat`;
-  if (seconds % 60 === 0) return `${seconds / 60} dakika`;
-  return `${seconds} saniye`;
+  if (seconds % 86400 === 0) return count(seconds / 86400, "{n} day", "{n} days");
+  if (seconds % 3600 === 0) return count(seconds / 3600, "{n} hour", "{n} hours");
+  if (seconds % 60 === 0) return count(seconds / 60, "{n} minute", "{n} minutes");
+  return count(seconds, "{n} second", "{n} seconds");
 }
 
 export function countdown(seconds: number): string {
@@ -21,10 +24,10 @@ export function countdown(seconds: number): string {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (d) return `${d} gün ${h} sa`;
-  if (h) return `${h} sa ${m} dk`;
-  if (m) return `${m} dk ${s % 60} sn`;
-  return `${s} sn`;
+  if (d) return t("{d}d {h}h", { d, h });
+  if (h) return t("{h}h {m}m", { h, m });
+  if (m) return t("{m}m {s}s", { m, s: s % 60 });
+  return t("{s}s", { s });
 }
 
 export type Phase = "upcoming" | "active" | "reviewing" | "claimable";
@@ -39,10 +42,10 @@ export function phase(g: GroupView, now: number): Phase {
 }
 
 export const PHASE_LABEL: Record<Phase, string> = {
-  upcoming: "Başlamadı",
-  active: "Devam ediyor",
-  reviewing: "İtiraz süresi",
-  claimable: "Bitti",
+  upcoming: "Not started",
+  active: "In progress",
+  reviewing: "Review period",
+  claimable: "Finished",
 };
 
 export const currentDay = (g: GroupView, now: number) => Math.floor((now - g.startTs) / g.dayLength);

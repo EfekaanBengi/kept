@@ -15,9 +15,9 @@ const text = (v: unknown, min: number, max: number) =>
  * returns the hash the creator puts into create_group, plus the trusted keys.
  */
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return fail(403, "Geçersiz istek");
+  if (!sameOrigin(request)) return fail(403, "Invalid request");
   const wallet = await getSessionWallet();
-  if (!wallet) return fail(401, "Giriş yapılmadı");
+  if (!wallet) return fail(401, "Not signed in");
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const title = text(body?.title, 3, 60);
@@ -25,22 +25,22 @@ export async function POST(request: Request) {
   const category = body?.category ?? "gym";
   const groupId = typeof body?.groupId === "string" && /^\d{1,20}$/.test(body.groupId) ? body.groupId : null;
   if (!title || !task || !groupId || !isCategory(category) || typeof body?.isPublic !== "boolean") {
-    return fail(400, "Başlık 3-60, görev 3-200 karakter olmalı");
+    return fail(400, "Title must be 3-60 and task 3-200 characters");
   }
 
   const id = new BN(groupId);
-  if (id.bitLength() > 64) return fail(400, "Geçersiz grup numarası");
+  if (id.bitLength() > 64) return fail(400, "Invalid group number");
   const creator = new PublicKey(wallet);
   const [group] = PublicKey.findProgramAddressSync(
     [Buffer.from("group"), creator.toBuffer(), id.toArrayLike(Buffer, "le", 8)],
     PROGRAM_ID
   );
-  if (await chain().connection.getAccountInfo(group)) return fail(409, "Bu grup zaten oluşturulmuş");
+  if (await chain().connection.getAccountInfo(group)) return fail(409, "This group already exists");
 
   const db = supabase();
   const address = group.toBase58();
   const { data: existing } = await db.from("group_meta").select("creator").eq("group_pubkey", address).maybeSingle();
-  if (existing && existing.creator !== wallet) return fail(409, "Bu grup başka birine ait");
+  if (existing && existing.creator !== wallet) return fail(409, "This group belongs to someone else");
 
   const hash = metadataHash(title, task, category);
   const { error } = await db.from("group_meta").upsert({
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     creator: wallet,
     metadata_hash: hash,
   });
-  if (error) return fail(500, "Grup bilgisi kaydedilemedi");
+  if (error) return fail(500, "Could not save the group details");
 
   const t = trusted();
   return json({

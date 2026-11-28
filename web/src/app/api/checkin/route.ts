@@ -3,6 +3,8 @@ import { buildCheckinTx } from "@/lib/checkin-tx";
 import { dailyCode } from "@/lib/daily-code";
 import { fail, json, parseWallet, sameOrigin } from "@/lib/http";
 import { DUPLICATE_DISTANCE, hamming, MAX_UPLOAD_BYTES, normalisePhoto } from "@/lib/photo";
+import { t } from "@/lib/i18n";
+import { requestLocale } from "@/lib/i18n-server";
 import { getSessionWallet } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { decide, inspectPhoto } from "@/lib/vision";
@@ -16,22 +18,23 @@ const MAX_ATTEMPTS = 5;
  * transaction already signed by the attestor for the member to sign and send.
  */
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return fail(403, "Geçersiz istek");
+  if (!sameOrigin(request)) return fail(403, "Invalid request");
   const wallet = await getSessionWallet();
-  if (!wallet) return fail(401, "Giriş yapılmadı");
+  const locale = await requestLocale();
+  if (!wallet) return fail(401, "Not signed in");
 
   const form = await request.formData().catch(() => null);
   const group = parseWallet(form?.get("group"));
   const day = Number(form?.get("day"));
   const photo = form?.get("photo");
-  if (!group || !Number.isInteger(day) || !(photo instanceof File)) return fail(400, "Eksik bilgi");
-  if (photo.size === 0 || photo.size > MAX_UPLOAD_BYTES) return fail(413, "Fotoğraf çok büyük");
+  if (!group || !Number.isInteger(day) || !(photo instanceof File)) return fail(400, "Missing information");
+  if (photo.size === 0 || photo.size > MAX_UPLOAD_BYTES) return fail(413, "The photo is too large");
 
   try {
     const c = await checkinContext(group, wallet);
     if (!c.ok) return fail(c.status, c.error);
-    if (c.day !== day) return fail(409, "Gün değişti, sayfayı yenile");
-    if (c.checkedInToday) return fail(409, "Bugünün fotoğrafını zaten gönderdin");
+    if (c.day !== day) return fail(409, "The day changed, refresh the page");
+    if (c.checkedInToday) return fail(409, "You already posted today's photo");
 
     // The attempt is recorded before the model is called, so the limit also caps cost.
     const db = supabase();
@@ -39,14 +42,14 @@ export async function POST(request: Request) {
       .from("checkin_attempts")
       .select("id", { count: "exact", head: true })
       .match({ group_pubkey: group, user_pubkey: wallet, day });
-    if ((count ?? 0) >= MAX_ATTEMPTS) return fail(429, `Bugün için ${MAX_ATTEMPTS} deneme hakkın doldu`);
+    if ((count ?? 0) >= MAX_ATTEMPTS) return fail(429, "You've used all {n} attempts for today", { n: MAX_ATTEMPTS });
     await db.from("checkin_attempts").insert({ group_pubkey: group, user_pubkey: wallet, day });
 
     let normalised;
     try {
       normalised = await normalisePhoto(Buffer.from(await photo.arrayBuffer()));
     } catch {
-      return fail(400, "Fotoğraf okunamadı");
+      return fail(400, "Could not read the photo");
     }
     const { jpeg, sha256, phash } = normalised;
 
@@ -61,18 +64,18 @@ export async function POST(request: Request) {
         !(r.user_pubkey === wallet && r.group_pubkey === group && r.day === day && r.status === "pending") &&
         hamming(r.phash, phash) <= DUPLICATE_DISTANCE
     );
-    if (duplicate) return json({ approved: false, reason: "Bu fotoğraf daha önce kullanılmış." });
+    if (duplicate) return json({ approved: false, reason: t("This photo was already used.", undefined, locale) });
 
-    const code = dailyCode(group, day, wallet);
+    const code = dailyCode(group, day, wallet, locale);
     let verdict;
     try {
       verdict = await inspectPhoto(jpeg, code.fingerCount, code.handPosition, c.task);
     } catch (e) {
       console.error("vision failed", e instanceof Error ? e.message : e);
-      return fail(503, "Fotoğraf şu an kontrol edilemedi, biraz sonra tekrar dene");
+      return fail(503, "The photo couldn't be checked right now, try again shortly");
     }
     const decision = decide(verdict, code.fingerCount, code.handPosition, c.task);
-    if (!decision.approved) return json({ approved: false, reason: decision.reason });
+    if (!decision.approved) return json({ approved: false, reason: t(decision.reason, decision.vars, locale) });
 
     const path = `${group}/${wallet}/${day}-${sha256.slice(0, 16)}.jpg`;
     const upload = await db.storage.from("checkins").upload(path, jpeg, { contentType: "image/jpeg", upsert: true });
@@ -84,9 +87,9 @@ export async function POST(request: Request) {
     if (insertError) throw insertError;
 
     const transaction = await buildCheckinTx(c.group, c.user, day, sha256);
-    return json({ approved: true, reason: decision.reason, transaction, day });
+    return json({ approved: true, reason: t(decision.reason, decision.vars, locale), transaction, day });
   } catch (e) {
     console.error("POST /api/checkin", e);
-    return fail(500, "Check-in hazırlanamadı, tekrar dene");
+    return fail(500, "Could not prepare the check-in, try again");
   }
 }

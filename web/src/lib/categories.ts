@@ -1,25 +1,26 @@
-/** Task categories. The photo check follows the group's own task text; the hint only helps the model. */
+/** Task categories. The photo check follows the group's own task text; the hint only helps the model.
+ * Labels and task templates are English keys for `t()`. */
 export const CATEGORIES = {
   gym: {
-    label: "Spor",
+    label: "Workout",
     emoji: "🏋️",
-    task: "Her gün spor yap",
+    task: "Work out every day",
     hint: "working out: a gym, sports field, home workout or training space",
   },
   study: {
-    label: "Ders çalışma",
+    label: "Studying",
     emoji: "📚",
-    task: "Her gün ders çalış",
+    task: "Study every day",
     hint: "studying: books, notes, a notebook or study material on a desk or table",
   },
   reading: {
-    label: "Kitap okuma",
+    label: "Reading",
     emoji: "📖",
-    task: "Her gün kitap oku",
+    task: "Read every day",
     hint: "reading: an open book or e-reader being read",
   },
   other: {
-    label: "Diğer",
+    label: "Other",
     emoji: "✨",
     task: "",
     hint: "whatever the task text describes",

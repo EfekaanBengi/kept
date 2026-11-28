@@ -3,6 +3,7 @@
 import bs58 from "bs58";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { usePathname, useRouter } from "next/navigation";
+import { t } from "@/lib/i18n";
 import { setNextPending } from "@/lib/phantom-deeplink";
 import {
   createContext,
@@ -29,7 +30,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 async function readError(res: Response): Promise<string> {
   const body = await res.json().catch(() => null);
-  return body?.error ?? "Bir şeyler ters gitti";
+  return body?.error ?? t("Something went wrong");
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -73,8 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [me, connected]);
 
   const signIn = useCallback(async () => {
-    if (!publicKey) return setError("Önce cüzdanını bağla");
-    if (!signMessage) return setError("Bu cüzdan mesaj imzalamayı desteklemiyor");
+    if (!publicKey) return setError(t("Connect your wallet first"));
+    if (!signMessage) return setError(t("This wallet can't sign messages"));
     setBusy(true);
     setError(null);
     try {
@@ -94,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await refresh();
     } catch (e) {
       const text = e instanceof Error ? e.message : "";
-      setError(/reject|declin|cancel/i.test(text) ? "İmza iptal edildi" : text || "Giriş yapılamadı");
+      setError(/reject|declin|cancel/i.test(text) ? t("Signature cancelled") : text || t("Could not sign in"));
     } finally {
       setBusy(false);
     }

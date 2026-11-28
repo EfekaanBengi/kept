@@ -7,6 +7,7 @@ import { PublicKey } from "@solana/web3.js";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { SignInGate } from "@/components/sign-in-gate";
+import { t } from "@/lib/i18n";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import { setNextPending } from "@/lib/phantom-deeplink";
 import { duration } from "@/lib/format";
@@ -43,7 +44,7 @@ export default function CreatePage() {
   const router = useRouter();
   const [form, setForm] = useState({
     title: "",
-    task: CATEGORIES.study.task as string,
+    task: t(CATEGORIES.study.task),
     category: "study" as Category,
     entry: "5",
     days: "7",
@@ -70,16 +71,16 @@ export default function CreatePage() {
   const required = days - jokers;
 
   function validate(): string | null {
-    if (form.title.trim().length < 3) return "Başlık en az 3 karakter olmalı";
-    if (form.task.trim().length < 3) return "Görev en az 3 karakter olmalı";
+    if (form.title.trim().length < 3) return t("Title must be at least 3 characters");
+    if (form.task.trim().length < 3) return t("Task must be at least 3 characters");
     const entry = Number(form.entry);
-    if (!(entry >= 1 && entry <= 1000)) return "Giriş ücreti 1-1000 USDC arası olmalı";
-    if (!Number.isInteger(days) || days < 1 || days > 30) return "Gün sayısı 1-30 arası olmalı";
-    if (!Number.isInteger(jokers) || jokers < 0 || required < 1) return "Joker sayısı gün sayısından az olmalı";
+    if (!(entry >= 1 && entry <= 1000)) return t("Entry fee must be 1-1000 USDC");
+    if (!Number.isInteger(days) || days < 1 || days > 30) return t("Days must be 1-30");
+    if (!Number.isInteger(jokers) || jokers < 0 || required < 1) return t("Jokers must be fewer than days");
     const max = Number(form.maxMembers);
-    if (!Number.isInteger(max) || max < 2 || max > 300) return "Kişi sınırı 2-300 arası olmalı";
+    if (!Number.isInteger(max) || max < 2 || max > 300) return t("Member limit must be 2-300");
     const start = new Date(form.start).getTime();
-    if (!Number.isFinite(start) || start < Date.now() + 60_000) return "Başlangıç en az 1 dakika sonra olmalı";
+    if (!Number.isFinite(start) || start < Date.now() + 60_000) return t("Start must be at least 1 minute from now");
     return null;
   }
 
@@ -87,7 +88,7 @@ export default function CreatePage() {
     event.preventDefault();
     const problem = validate();
     if (problem) return setError(problem);
-    if (!program || !publicKey) return setError("Cüzdanını bağla");
+    if (!program || !publicKey) return setError(t("Connect your wallet"));
     setBusy(true);
     setError(null);
     try {
@@ -104,7 +105,7 @@ export default function CreatePage() {
       const inviteHash = code ? await sha256(code) : new Array(32).fill(0);
       setNextPending({
         kind: "tx",
-        label: "Grup oluşturma",
+        label: "Create group",
         returnPath: `/g/${meta.group}?created=1`,
         invite: code ? { group: meta.group, code } : undefined,
       });
@@ -141,11 +142,11 @@ export default function CreatePage() {
 
   return (
     <section className="mx-auto flex w-full max-w-xl flex-col gap-4">
-      <h1 className="text-2xl font-bold">Grup oluştur</h1>
-      <SignInGate reason="Grup oluşturmak için giriş yap.">
+      <h1 className="text-2xl font-bold">{t("Create a group")}</h1>
+      <SignInGate reason={t("Sign in to create a group.")}>
         <form onSubmit={submit} className="card flex flex-col gap-4">
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">Ne için söz veriyorsunuz?</legend>
+            <legend className="mb-1 text-sm font-medium">{t("What are you promising?")}</legend>
             <div className="grid grid-cols-2 gap-2">
               {(Object.keys(CATEGORIES) as Category[]).map((key) => (
                 <button
@@ -157,46 +158,46 @@ export default function CreatePage() {
                       ...f,
                       category: key,
                       // Swap in the template unless the user wrote their own task.
-                      task: Object.values(CATEGORIES).some((c) => c.task === f.task) || !f.task ? CATEGORIES[key].task : f.task,
+                      task: Object.values(CATEGORIES).some((c) => t(c.task) === f.task) || !f.task ? t(CATEGORIES[key].task) : f.task,
                     }))
                   }
                   className={`min-h-12 rounded-xl border px-3 text-left text-sm font-medium ${
                     form.category === key ? "border-accent bg-accent-soft text-accent" : "border-line"
                   }`}
                 >
-                  {CATEGORIES[key].emoji} {CATEGORIES[key].label}
+                  {CATEGORIES[key].emoji} {t(CATEGORIES[key].label)}
                 </button>
               ))}
             </div>
           </fieldset>
-          <Field label="Başlık" id="title">
+          <Field label={t("Title")} id="title">
             <input id="title" className="input" value={form.title} maxLength={60}
-              onChange={(e) => set("title")(e.target.value)} placeholder="Ör. Finallere kadar her gün ders" />
+              onChange={(e) => set("title")(e.target.value)} placeholder={t("e.g. Study every day until finals")} />
           </Field>
-          <Field label="Görev (fotoğraf buna göre kontrol edilir)" id="task">
+          <Field label={t("Task (photos are checked against this)")} id="task">
             <input id="task" className="input" value={form.task} maxLength={200}
-              onChange={(e) => set("task")(e.target.value)} placeholder="Ör. Her gün 30 dakika gitar çal" />
+              onChange={(e) => set("task")(e.target.value)} placeholder={t("e.g. Play guitar for 30 minutes a day")} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Giriş ücreti (USDC)" id="entry">
+            <Field label={t("Entry fee (USDC)")} id="entry">
               <input id="entry" className="input" inputMode="decimal" value={form.entry}
                 onChange={(e) => set("entry")(e.target.value)} />
             </Field>
-            <Field label="Kişi sınırı" id="max">
+            <Field label={t("Member limit")} id="max">
               <input id="max" className="input" inputMode="numeric" value={form.maxMembers}
                 onChange={(e) => set("maxMembers")(e.target.value)} />
             </Field>
-            <Field label="Gün sayısı" id="days">
+            <Field label={t("Days")} id="days">
               <input id="days" className="input" inputMode="numeric" value={form.days}
                 onChange={(e) => set("days")(e.target.value)} />
             </Field>
-            <Field label="Joker (atlanabilir gün)" id="jokers">
+            <Field label={t("Jokers (days you can skip)")} id="jokers">
               <input id="jokers" className="input" inputMode="numeric" value={form.jokers}
                 onChange={(e) => set("jokers")(e.target.value)} />
             </Field>
           </div>
           {DAY_LENGTHS.length > 1 && (
-            <Field label="Bir gün kaç sürsün? (demo)" id="dayLength">
+            <Field label={t("Day length (demo)")} id="dayLength">
               <select id="dayLength" className="input" value={form.dayLength}
                 onChange={(e) => set("dayLength")(e.target.value)}>
                 {DAY_LENGTHS.map((s) => (
@@ -205,29 +206,29 @@ export default function CreatePage() {
               </select>
             </Field>
           )}
-          <Field label="Başlangıç" id="start">
+          <Field label={t("Start")} id="start">
             <input id="start" type="datetime-local" className="input" value={form.start}
               onChange={(e) => set("start")(e.target.value)} />
           </Field>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">Kimler katılabilir?</legend>
+            <legend className="mb-1 text-sm font-medium">{t("Who can join?")}</legend>
             <label className="flex min-h-11 items-center gap-3">
               <input type="radio" name="vis" checked={form.isPublic} onChange={() => set("isPublic")(true)} />
-              Herkes (Keşfet&apos;te görünür)
+              {t("Anyone (listed on Explore)")}
             </label>
             <label className="flex min-h-11 items-center gap-3">
               <input type="radio" name="vis" checked={!form.isPublic} onChange={() => set("isPublic")(false)} />
-              Sadece davet linkiyle (arkadaş grubu)
+              {t("Invite link only (friends)")}
             </label>
           </fieldset>
           {Number.isInteger(required) && required >= 1 && (
             <p className="text-sm text-muted">
-              {days} günün en az {required}&apos;inde fotoğraf atanlar kazanır. Grup başladıktan sonra kimse katılamaz.
+              {t("Post a photo on at least {required} of {days} days to win. Nobody can join after the start.", { required, days })}
             </p>
           )}
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <button type="submit" disabled={busy} className="btn-primary">
-            {busy ? "Cüzdan onayı bekleniyor…" : "Grubu oluştur"}
+            {busy ? t("Waiting for wallet approval…") : t("Create group")}
           </button>
         </form>
       </SignInGate>
