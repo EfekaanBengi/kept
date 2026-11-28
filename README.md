@@ -13,6 +13,8 @@ anchor keys sync
 anchor build
 anchor test
 ```
+Live (devnet demo): https://kept-five-rho.vercel.app (Vercel deploys `main` automatically; root directory `web`).
+
 Web app: copy `web/.env.local` values per `.env.example`, then `cd web && npm install && npm run dev -- --experimental-https`.
 
 ## Status
@@ -23,7 +25,7 @@ Web app: copy `web/.env.local` values per `.env.example`, then `cd web && npm in
 - [x] Groups: create, explore, join, detail, my groups, profile, test USDC faucet
 - [ ] Verifier + camera
 - [ ] Blinks
-- [ ] Vercel deploy
+- [x] Vercel deploy (camera and phone test still to do)
 
 ## Known limitations
 See `docs/SPEC.md` §7.
