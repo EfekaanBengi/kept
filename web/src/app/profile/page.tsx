@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useAuth } from "@/components/auth";
 import { FaucetButton } from "@/components/faucet-button";
 import { SignInGate } from "@/components/sign-in-gate";
+import { LanguageSwitch } from "@/components/locale";
+import { ThemeSwitch } from "@/components/theme";
 import { usdc } from "@/lib/format";
 import { currentLocale, intlLocale, t } from "@/lib/i18n";
 import { DEMO_MODE, MODERATOR } from "@/lib/use-program";
@@ -16,6 +18,16 @@ export default function ProfilePage() {
   return (
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">{t("Profile")}</h1>
+      <div className="card flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted">{t("Theme")}</span>
+          <ThemeSwitch />
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted">{t("Language")}</span>
+          <LanguageSwitch />
+        </div>
+      </div>
       <SignInGate reason={t("Sign in to see your profile.")}>
         {me && (
           <div className="card flex flex-col gap-4">
