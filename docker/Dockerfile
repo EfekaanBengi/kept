@@ -20,4 +20,7 @@ ENV PATH="/root/.local/share/solana/install/active_release/bin:${PATH}"
 
 RUN cargo install --git https://github.com/solana-foundation/anchor --tag v1.2.2 anchor-cli --locked
 
+# Surfpool: local test network. Pinned release, verified by checksum.
+RUN curl -sSfL -o /tmp/surfpool.tar.gz https://github.com/solana-foundation/surfpool/releases/download/v1.8.0/surfpool-linux-x64.tar.gz  && echo "2431373caf9445f1e7fabfa4c1ab198381879124843d20678b16df77c2139f46  /tmp/surfpool.tar.gz" | sha256sum -c -  && tar -xzf /tmp/surfpool.tar.gz -C /usr/local/bin surfpool  && rm /tmp/surfpool.tar.gz
+
 WORKDIR /work
