@@ -208,7 +208,7 @@ Mobile-first: design for a 360 px wide phone first, then widen for desktop. No h
 
 ## 6. Demo mode and seed
 
-- `scripts/seed.ts`: create mock USDC, airdrop SOL + tokens to 3 demo wallets, create two 1-day groups with entry 5 tokens:
+- `scripts/seed.ts`: create mock USDC, give 3 demo wallets SOL (sent from the deploy wallet) and tokens, create two 1-day groups with entry 5 tokens:
   - **Results group** (`day_length = 60`, starts 30 s after creation): the script joins all 3 wallets and, once started, submits check-ins for 2 of them, signing as attestor (needs `ATTESTOR_SECRET_KEY`). Claim opens about 210 s after creation, so run the seed at least 4 minutes before presenting.
   - **Live group** (`day_length = 300`, starts 90 s after creation): used on stage for joining and camera check-in. The 5-minute day leaves room for the vision call and wallet approval.
 - 2-minute demo (run the seed early; create a fresh live group with a `--live-only` flag right before presenting):
