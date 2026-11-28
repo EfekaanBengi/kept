@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
+import { OnboardingRedirect } from "@/components/auth";
 import { Header } from "@/components/header";
 import { BottomNav } from "@/components/nav";
 import { Providers } from "@/components/providers";
@@ -25,9 +26,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <Providers>
-          <Header />
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 md:pb-10">{children}</main>
-          <BottomNav />
+          {/* These read the URL, which Cache Components only allows inside Suspense. */}
+          <Suspense fallback={<div className="h-14 border-b border-line bg-surface" />}>
+            <Header />
+          </Suspense>
+          <Suspense>
+            <OnboardingRedirect />
+          </Suspense>
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 md:pb-10">
+            <Suspense fallback={<p className="text-muted">Yükleniyor…</p>}>{children}</Suspense>
+          </main>
+          <Suspense>
+            <BottomNav />
+          </Suspense>
         </Providers>
       </body>
     </html>

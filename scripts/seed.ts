@@ -7,7 +7,9 @@
 import * as anchor from "@anchor-lang/core";
 import { BN, Program } from "@anchor-lang/core";
 import {
+  AuthorityType,
   createMint,
+  setAuthority,
   getAccount,
   getMint,
   getOrCreateAssociatedTokenAccount,
@@ -27,6 +29,7 @@ import {
 import { createHash, randomBytes } from "crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
+import { parseEnv } from "util";
 import { join } from "path";
 import idl from "../target/idl/kept.json";
 import type { Kept } from "../target/types/kept";
@@ -42,6 +45,8 @@ const ENTRY = 5 * UNIT;
 const DEMO_TOKENS = 100 * UNIT;
 const MIN_SOL = 0.02 * LAMPORTS_PER_SOL;
 const TARGET_SOL = 0.05 * LAMPORTS_PER_SOL;
+const FAUCET_MIN_SOL = 0.2 * LAMPORTS_PER_SOL;
+const FAUCET_TARGET_SOL = 0.5 * LAMPORTS_PER_SOL;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,6 +70,26 @@ function localKeypair(name: string): Keypair {
   return kp;
 }
 
+/** Stores a group's title in Supabase so the web app can show it (skipped without credentials). */
+async function saveMeta(row: Record<string, string | boolean>) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    console.warn("  SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY not set; the group will show without a title");
+    return;
+  }
+  const res = await fetch(`${url}/rest/v1/group_meta`, {
+    method: "POST",
+    headers: {
+      apikey: key,
+      "content-type": "application/json",
+      prefer: "resolution=merge-duplicates,return=minimal",
+    },
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`saving group metadata failed: ${res.status} ${await res.text()}`);
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`${name} is not set (see .env.example)`);
@@ -74,6 +99,13 @@ function requireEnv(name: string): string {
 async function main() {
   const envFile = join(ROOT, ".env");
   if (existsSync(envFile)) process.loadEnvFile(envFile);
+  // Supabase credentials live with the web app.
+  const webEnv = join(ROOT, "web", ".env.local");
+  if (existsSync(webEnv)) {
+    for (const [k, v] of Object.entries(parseEnv(readFileSync(webEnv, "utf8")))) {
+      if (k.startsWith("SUPABASE_") && !process.env[k]) process.env[k] = v;
+    }
+  }
 
   const liveOnly = process.argv.includes("--live-only");
   const rpc = process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
@@ -113,11 +145,38 @@ async function main() {
     await sendAndConfirmTransaction(connection, tx, [payer], OPTIONS);
   }
 
+  // The faucet key holds the mint authority, so the web app can hand out test
+  // USDC without ever seeing the deploy wallet (the program upgrade authority).
+  const faucet = localKeypair("faucet");
   const mintKey = localKeypair("mint");
   if (!(await connection.getAccountInfo(mintKey.publicKey))) {
-    await createMint(connection, payer, payer.publicKey, null, DECIMALS, mintKey, OPTIONS);
+    await createMint(connection, payer, faucet.publicKey, null, DECIMALS, mintKey, OPTIONS);
   }
-  const mint = (await getMint(connection, mintKey.publicKey, COMMITMENT)).address;
+  const mintInfo = await getMint(connection, mintKey.publicKey, COMMITMENT);
+  const mint = mintInfo.address;
+  if (mintInfo.mintAuthority?.equals(payer.publicKey)) {
+    await setAuthority(
+      connection, payer, mint, payer, AuthorityType.MintTokens, faucet.publicKey, [], OPTIONS
+    );
+  } else if (!mintInfo.mintAuthority?.equals(faucet.publicKey)) {
+    throw new Error("mint authority is neither the deploy wallet nor keys/faucet.json");
+  }
+  // The faucet pays fees for the test-token handouts in the web app.
+  const faucetSol = await connection.getBalance(faucet.publicKey);
+  if (faucetSol < FAUCET_MIN_SOL) {
+    await sendAndConfirmTransaction(
+      connection,
+      new Transaction().add(
+        SystemProgram.transfer({
+          fromPubkey: payer.publicKey,
+          toPubkey: faucet.publicKey,
+          lamports: FAUCET_TARGET_SOL - faucetSol,
+        })
+      ),
+      [payer],
+      OPTIONS
+    );
+  }
 
   const tokens: PublicKey[] = [];
   for (const w of wallets) {
@@ -126,7 +185,7 @@ async function main() {
     );
     const have = Number((await getAccount(connection, ata.address, COMMITMENT)).amount);
     if (have < DEMO_TOKENS) {
-      await mintTo(connection, payer, mint, ata.address, payer, DEMO_TOKENS - have, [], OPTIONS);
+      await mintTo(connection, payer, mint, ata.address, faucet, DEMO_TOKENS - have, [], OPTIONS);
     }
     tokens.push(ata.address);
   }
@@ -155,7 +214,14 @@ async function main() {
     );
     const vault = pda(Buffer.from("vault"), group.toBuffer());
     const startTs = (await chainNow()) + startIn;
-    const metadata = JSON.stringify({ title, task: "Her gün spor fotoğrafı", category: "gym" });
+    const task = "Her gün spor fotoğrafı";
+    // Same JSON shape the web API hashes, so the stored title matches on-chain.
+    const metadata = JSON.stringify({ title, task, category: "gym" });
+    await saveMeta({
+      group_pubkey: group.toBase58(), title, task, category: "gym", is_public: true,
+      creator: payer.publicKey.toBase58(),
+      metadata_hash: createHash("sha256").update(metadata).digest("hex"),
+    });
     await program.methods
       .createGroup(
         id, new BN(ENTRY), new BN(startTs), new BN(dayLength),
@@ -173,6 +239,7 @@ async function main() {
   console.log(`RPC:        ${rpc}`);
   console.log(`Program:    ${program.programId}`);
   console.log(`Mock USDC:  ${mint}`);
+  console.log(`Faucet:     ${faucet.publicKey}`);
   console.log(`Attestor:   ${attestor.publicKey}`);
   console.log(`Moderator:  ${moderator}`);
   wallets.forEach((w, i) => console.log(`Demo ${i + 1}:     ${w.publicKey}`));
