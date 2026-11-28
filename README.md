@@ -24,6 +24,7 @@ Web app: copy `web/.env.local` values per `.env.example`, then `cd web && npm in
 - [x] Web app scaffold: wallet, sign-in, nickname, navigation
 - [x] Groups: create, explore, join, detail, my groups, profile, test USDC faucet
 - [x] Verifier + camera: per-member daily pose, live camera, Gemini check, attestor-signed check-in
+- [x] Feed with reasoned flags, moderator review with AI advice, results and claim
 - [ ] Blinks
 - [x] Vercel deploy (camera and phone test still to do)
 

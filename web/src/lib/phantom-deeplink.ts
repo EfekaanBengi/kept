@@ -34,6 +34,8 @@ export type Pending =
       invite?: { group: string; code: string };
       /** Check-in to mark confirmed once the transaction lands. */
       confirmCheckin?: { group: string; day: number };
+      /** Flag reason to store once the flag transaction lands. */
+      flagReason?: { checkin: string; reason: string };
     };
 
 type State = {
