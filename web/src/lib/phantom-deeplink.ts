@@ -57,6 +57,11 @@ export function setNextPending(pending: Pending) {
   nextPending = pending;
 }
 
+/** True while a request sent to Phantom has not been finished by the callback page. */
+export function hasPending(): boolean {
+  return load(PENDING_KEY) !== null;
+}
+
 export function takePending(id: string): Pending | null {
   const stored = load<{ id: string; pending: Pending }>(PENDING_KEY);
   if (!stored || stored.id !== id) return null;

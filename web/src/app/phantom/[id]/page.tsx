@@ -23,13 +23,27 @@ export default function PhantomCallbackPage() {
     if (started.current) return;
     started.current = true;
 
+    let kind = "unknown";
+    // Server-side log of the outcome; no secrets (no data, nonce or signature).
+    const log = (stage: string, detail: string) =>
+      void fetch("/api/client-log", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ stage, detail }),
+        keepalive: true,
+      }).catch(() => undefined);
+
     async function finish() {
       const params = new URLSearchParams(window.location.search);
       const pending = takePending(id);
+      kind = pending?.kind ?? "none";
+      log("callback", `${kind} keys=${[...params.keys()].join(",")}`);
       if (!pending) throw new Error("Bu istek bulunamadı veya zaten tamamlandı");
       setBack(pending.returnPath);
-      if (params.get("errorCode")) {
-        throw new Error(params.get("errorCode") === "4001" ? "Phantom'da iptal edildi" : params.get("errorMessage") ?? "Phantom hata verdi");
+      const code = params.get("errorCode");
+      if (code) {
+        const message = params.get("errorMessage") ?? "Phantom hata verdi";
+        throw new Error(code === "4001" ? "Phantom'da iptal edildi" : `${message} (${code})`);
       }
       const nonce = params.get("nonce");
       const data = params.get("data");
@@ -62,9 +76,13 @@ export default function PhantomCallbackPage() {
     }
 
     finish()
-      .then((path) => window.location.replace(path))
+      .then((path) => {
+        log("ok", kind);
+        window.location.replace(path);
+      })
       .catch((e: unknown) => {
         const text = e instanceof Error ? e.message : String(e);
+        log("error", `${kind} ${text}`);
         setError(/blockhash/i.test(text) ? "İşlemin süresi doldu, tekrar dene" : text);
       });
   }, [id, connection]);
