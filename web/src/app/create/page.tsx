@@ -1,12 +1,211 @@
+"use client";
+
+import { BN } from "@anchor-lang/core";
+import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { PublicKey } from "@solana/web3.js";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { SignInGate } from "@/components/sign-in-gate";
+import { duration } from "@/lib/format";
+import { postJson, txError } from "@/lib/use-api";
+import {
+  DEMO_MODE,
+  hexToBytes,
+  newInviteCode,
+  saveInvite,
+  sha256,
+  useKeptProgram,
+  vaultPda,
+} from "@/lib/use-program";
+
+const DAY_LENGTHS = DEMO_MODE ? [60, 300, 3600, 86400] : [86400];
+
+/** datetime-local value for `minutes` from now, in local time. */
+function localInput(minutes: number): string {
+  const d = new Date(Date.now() + minutes * 60_000);
+  d.setSeconds(0, 0);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function randomGroupId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return new BN(bytes, "le").toString();
+}
+
+type MetaResponse = { group: string; metadataHash: string; attestor: string; moderator: string; mint: string };
 
 export default function CreatePage() {
+  const program = useKeptProgram();
+  const { publicKey } = useWallet();
+  const router = useRouter();
+  const [form, setForm] = useState({
+    title: "",
+    task: "Her gün spor fotoğrafı",
+    entry: "5",
+    days: "7",
+    jokers: "1",
+    maxMembers: "10",
+    dayLength: String(DAY_LENGTHS[DEMO_MODE ? 1 : 0]),
+    start: "",
+    isPublic: true,
+  });
+
+  // The default start depends on the current time, so it is set in the browser.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm((f) => (f.start ? f : { ...f, start: localInput(DEMO_MODE ? 5 : 60) }));
+  }, []);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const set = (key: keyof typeof form) => (value: string | boolean) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  const days = Number(form.days);
+  const jokers = Number(form.jokers);
+  const required = days - jokers;
+
+  function validate(): string | null {
+    if (form.title.trim().length < 3) return "Başlık en az 3 karakter olmalı";
+    if (form.task.trim().length < 3) return "Görev en az 3 karakter olmalı";
+    const entry = Number(form.entry);
+    if (!(entry >= 1 && entry <= 1000)) return "Giriş ücreti 1-1000 USDC arası olmalı";
+    if (!Number.isInteger(days) || days < 1 || days > 30) return "Gün sayısı 1-30 arası olmalı";
+    if (!Number.isInteger(jokers) || jokers < 0 || required < 1) return "Joker sayısı gün sayısından az olmalı";
+    const max = Number(form.maxMembers);
+    if (!Number.isInteger(max) || max < 2 || max > 300) return "Kişi sınırı 2-300 arası olmalı";
+    const start = new Date(form.start).getTime();
+    if (!Number.isFinite(start) || start < Date.now() + 60_000) return "Başlangıç en az 1 dakika sonra olmalı";
+    return null;
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const problem = validate();
+    if (problem) return setError(problem);
+    if (!program || !publicKey) return setError("Cüzdanını bağla");
+    setBusy(true);
+    setError(null);
+    try {
+      const groupId = randomGroupId();
+      const meta = await postJson<MetaResponse>("/api/groups/metadata", {
+        groupId,
+        title: form.title.trim(),
+        task: form.task.trim(),
+        category: "gym",
+        isPublic: form.isPublic,
+      });
+      const group = new PublicKey(meta.group);
+      const code = form.isPublic ? null : newInviteCode();
+      const inviteHash = code ? await sha256(code) : new Array(32).fill(0);
+      await program.methods
+        .createGroup(
+          new BN(groupId),
+          new BN(Math.round(Number(form.entry) * 1_000_000)),
+          new BN(Math.floor(new Date(form.start).getTime() / 1000)),
+          new BN(Number(form.dayLength)),
+          days,
+          required,
+          Number(form.maxMembers),
+          form.isPublic,
+          inviteHash,
+          new PublicKey(meta.attestor),
+          new PublicKey(meta.moderator),
+          hexToBytes(meta.metadataHash)
+        )
+        .accountsPartial({
+          creator: publicKey,
+          group,
+          mint: new PublicKey(meta.mint),
+          vault: vaultPda(group),
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .rpc();
+      if (code) saveInvite(meta.group, code);
+      router.push(`/g/${meta.group}?created=1`);
+    } catch (e) {
+      setError(e instanceof Error && !/Transaction|Simulation|0x/.test(e.message) && e.message.length < 80 ? e.message : txError(e));
+      setBusy(false);
+    }
+  }
+
   return (
-    <section className="flex flex-col gap-4">
+    <section className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <h1 className="text-2xl font-bold">Grup oluştur</h1>
       <SignInGate reason="Grup oluşturmak için giriş yap.">
-        <div className="card text-muted">Grup oluşturma formu yakında burada.</div>
+        <form onSubmit={submit} className="card flex flex-col gap-4">
+          <Field label="Başlık" id="title">
+            <input id="title" className="input" value={form.title} maxLength={60}
+              onChange={(e) => set("title")(e.target.value)} placeholder="Ör. 7 gün spor" />
+          </Field>
+          <Field label="Görev" id="task">
+            <input id="task" className="input" value={form.task} maxLength={200}
+              onChange={(e) => set("task")(e.target.value)} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Giriş ücreti (USDC)" id="entry">
+              <input id="entry" className="input" inputMode="decimal" value={form.entry}
+                onChange={(e) => set("entry")(e.target.value)} />
+            </Field>
+            <Field label="Kişi sınırı" id="max">
+              <input id="max" className="input" inputMode="numeric" value={form.maxMembers}
+                onChange={(e) => set("maxMembers")(e.target.value)} />
+            </Field>
+            <Field label="Gün sayısı" id="days">
+              <input id="days" className="input" inputMode="numeric" value={form.days}
+                onChange={(e) => set("days")(e.target.value)} />
+            </Field>
+            <Field label="Joker (atlanabilir gün)" id="jokers">
+              <input id="jokers" className="input" inputMode="numeric" value={form.jokers}
+                onChange={(e) => set("jokers")(e.target.value)} />
+            </Field>
+          </div>
+          {DAY_LENGTHS.length > 1 && (
+            <Field label="Bir gün kaç sürsün? (demo)" id="dayLength">
+              <select id="dayLength" className="input" value={form.dayLength}
+                onChange={(e) => set("dayLength")(e.target.value)}>
+                {DAY_LENGTHS.map((s) => (
+                  <option key={s} value={s}>{duration(s)}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <Field label="Başlangıç" id="start">
+            <input id="start" type="datetime-local" className="input" value={form.start}
+              onChange={(e) => set("start")(e.target.value)} />
+          </Field>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">Kimler katılabilir?</legend>
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="radio" name="vis" checked={form.isPublic} onChange={() => set("isPublic")(true)} />
+              Herkes (Keşfet&apos;te görünür)
+            </label>
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="radio" name="vis" checked={!form.isPublic} onChange={() => set("isPublic")(false)} />
+              Sadece davet linkiyle (arkadaş grubu)
+            </label>
+          </fieldset>
+          {Number.isInteger(required) && required >= 1 && (
+            <p className="text-sm text-muted">
+              {days} günün en az {required}&apos;inde fotoğraf atanlar kazanır. Grup başladıktan sonra kimse katılamaz.
+            </p>
+          )}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <button type="submit" disabled={busy} className="btn-primary">
+            {busy ? "Cüzdan onayı bekleniyor…" : "Grubu oluştur"}
+          </button>
+        </form>
       </SignInGate>
     </section>
+  );
+}
+
+function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      {children}
+    </div>
   );
 }

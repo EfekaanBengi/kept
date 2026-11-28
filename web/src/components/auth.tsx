@@ -33,8 +33,6 @@ async function readError(res: Response): Promise<string> {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { publicKey, signMessage, disconnect } = useWallet();
-  const router = useRouter();
-  const pathname = usePathname();
   const [me, setMe] = useState<Me | null>(null);
   const [status, setStatus] = useState<AuthState["status"]>("loading");
   const [busy, setBusy] = useState(false);
@@ -73,13 +71,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [me, connected]);
 
-  // Signed-in users without a nickname pick one first.
-  useEffect(() => {
-    if (status === "signedIn" && me && !me.nickname && pathname !== "/onboarding") {
-      router.replace(`/onboarding?next=${encodeURIComponent(pathname)}`);
-    }
-  }, [status, me, pathname, router]);
-
   const signIn = useCallback(async () => {
     if (!publicKey) return setError("Önce cüzdanını bağla");
     if (!signMessage) return setError("Bu cüzdan mesaj imzalamayı desteklemiyor");
@@ -116,6 +107,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [status, me, busy, error, signIn, fullSignOut, refresh]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+/** Sends signed-in users without a nickname to /onboarding. Render inside <Suspense>. */
+export function OnboardingRedirect() {
+  const { status, me } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (status === "signedIn" && me && !me.nickname && pathname !== "/onboarding") {
+      router.replace(`/onboarding?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [status, me, pathname, router]);
+  return null;
 }
 
 export function useAuth(): AuthState {

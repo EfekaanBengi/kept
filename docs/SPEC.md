@@ -164,6 +164,7 @@ Rules:
 
 ### Other routes
 - `GET /api/groups?public=true`: Explore list (Supabase metadata + on-chain state).
+- `POST /api/faucet` (demo, session required): tops the wallet up to 100 test USDC and 0.05 devnet SOL when it is below 50 USDC / 0.01 SOL. Signed by the faucet key, which holds the mint authority; the deploy wallet never reaches the server.
 - `POST /api/groups/metadata`: stores task text/cover/category, returns `metadata_hash`.
 - `GET /api/groups/[group]/feed`: every check-in photo whose flag window is still open, including late ones from the previous day.
 
