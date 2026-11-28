@@ -16,6 +16,10 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - Dev server: `cd web && npm run dev -- --experimental-https` (camera needs HTTPS)
 - Seed: `npx tsx scripts/seed.ts`
 
+## Git workflow
+- One branch per change, cut from up-to-date `main`: `feat/`, `fix/`, `test/`, `docs/` or `chore/` plus a short name. Never commit straight to `main`.
+- Keep a branch to one topic. Push it and merge into `main` through a pull request, after its checks pass and the user approves.
+
 ## Token-saving rules
 - Never read or list `node_modules/`, `target/`, `.next/`, `.anchor/`, `test-ledger/`, lock files, or generated IDL/type files.
 - Locate code with grep/glob first; read only the relevant line range of large files.
