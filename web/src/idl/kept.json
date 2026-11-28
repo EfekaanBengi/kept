@@ -62,10 +62,6 @@
           }
         },
         {
-          "name": "user_token",
-          "writable": true
-        },
-        {
           "name": "vault",
           "writable": true,
           "pda": {
@@ -88,8 +84,8 @@
           }
         },
         {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": []
@@ -137,35 +133,6 @@
               }
             ]
           }
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "group"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "system_program",
@@ -400,11 +367,10 @@
           }
         },
         {
-          "name": "user_token",
-          "writable": true
-        },
-        {
           "name": "vault",
+          "docs": [
+            "Holds the entries in SOL; only this program can sign for it (PDA)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -424,10 +390,6 @@
               }
             ]
           }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "system_program",

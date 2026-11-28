@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { countdown, phase, PHASE_LABEL, usdc } from "@/lib/format";
+import { countdown, phase, PHASE_LABEL, sol } from "@/lib/format";
 import type { GroupView } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { t } from "@/lib/i18n";
@@ -29,11 +29,11 @@ export function GroupCard({ group }: { group: GroupView }) {
       <dl className="grid grid-cols-3 gap-2 text-sm">
         <div>
           <dt className="text-muted">{t("Entry")}</dt>
-          <dd className="font-semibold">{usdc(group.entryAmount)}</dd>
+          <dd className="font-semibold">{sol(group.entryAmount)}</dd>
         </div>
         <div>
           <dt className="text-muted">{t("Pot")}</dt>
-          <dd className="font-semibold">{usdc(group.totalDeposited)}</dd>
+          <dd className="font-semibold">{sol(group.totalDeposited)}</dd>
         </div>
         <div>
           <dt className="text-muted">{t("Members")}</dt>

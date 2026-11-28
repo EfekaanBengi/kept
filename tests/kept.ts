@@ -1,13 +1,6 @@
 import * as anchor from "@anchor-lang/core";
 import { BN, Program } from "@anchor-lang/core";
 import {
-  createMint,
-  getAccount,
-  getOrCreateAssociatedTokenAccount,
-  mintTo,
-  TOKEN_PROGRAM_ID,
-} from "@solana/spl-token";
-import {
   Connection,
   Keypair,
   LAMPORTS_PER_SOL,
@@ -33,14 +26,13 @@ const program = anchor.workspace.kept as Program<Kept>;
 const connection = provider.connection;
 const payer = (provider.wallet as anchor.Wallet).payer;
 
+/** Entries are native SOL (lamports). */
 const ENTRY = 5_000_000;
-const FUNDS = 100_000_000;
 const attestor = Keypair.generate();
 const moderator = Keypair.generate();
-let mint: PublicKey;
 let nextGroupId = 1;
 
-type User = { kp: Keypair; token: PublicKey };
+type User = { kp: Keypair };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const u32le = (n: number) => {
@@ -72,15 +64,6 @@ async function expectError(action: Promise<unknown>, pattern: RegExp) {
   assert.fail(`expected failure matching ${pattern}`);
 }
 
-async function fund(owner: PublicKey): Promise<PublicKey> {
-  const options = { commitment: COMMITMENT };
-  const ata = await getOrCreateAssociatedTokenAccount(
-    connection, payer, mint, owner, false, COMMITMENT, options
-  );
-  await mintTo(connection, payer, mint, ata.address, payer, FUNDS, [], options);
-  return ata.address;
-}
-
 async function newUsers(count: number): Promise<User[]> {
   const kps = Array.from({ length: count }, () => Keypair.generate());
   const tx = new Transaction().add(
@@ -93,11 +76,7 @@ async function newUsers(count: number): Promise<User[]> {
     )
   );
   await provider.sendAndConfirm(tx);
-  return Promise.all(
-    kps.map(async (kp) => {
-      return { kp, token: await fund(kp.publicKey) };
-    })
-  );
+  return kps.map((kp) => ({ kp }));
 }
 
 type GroupOpts = {
@@ -143,7 +122,7 @@ async function createGroup(o: GroupOpts): Promise<Group> {
       moderator.publicKey,
       new Array(32).fill(0)
     )
-    .accountsPartial({ creator, group: key, mint, vault, tokenProgram: TOKEN_PROGRAM_ID })
+    .accountsPartial({ creator, group: key })
     .rpc();
   return { key, vault, startTs, dayLength: o.dayLength, totalDays };
 }
@@ -160,9 +139,7 @@ const join = (g: Group, u: User, code: string | null = null) =>
       user: u.kp.publicKey,
       group: g.key,
       member: memberPda(g, u),
-      userToken: u.token,
       vault: g.vault,
-      tokenProgram: TOKEN_PROGRAM_ID,
     })
     .signers([u.kp])
     .rpc();
@@ -220,24 +197,23 @@ const claim = (g: Group, u: User) =>
       user: u.kp.publicKey,
       group: g.key,
       member: memberPda(g, u),
-      userToken: u.token,
       vault: g.vault,
-      tokenProgram: TOKEN_PROGRAM_ID,
     })
     .signers([u.kp])
     .rpc();
 
 const claimOpens = (g: Group) => g.startTs + g.totalDays * g.dayLength + 2 * g.dayLength;
-const balance = async (key: PublicKey) => Number((await getAccount(connection, key, COMMITMENT)).amount);
+const balance = (key: PublicKey) => connection.getBalance(key, COMMITMENT);
+/** Lamports a claim paid out to the user. The provider wallet pays the fee, so this is exact. */
+async function claimReceived(g: Group, u: User): Promise<number> {
+  const before = await balance(u.kp.publicKey);
+  await claim(g, u);
+  return (await balance(u.kp.publicKey)) - before;
+}
 const groupState = (g: Group) => program.account.group.fetch(g.key);
 const memberState = (g: Group, u: User) => program.account.member.fetch(memberPda(g, u));
 const checkinState = (g: Group, u: User) => program.account.checkin.fetch(checkinPda(g, u, 0));
 
-before(async () => {
-  mint = await createMint(connection, payer, payer.publicKey, null, 6, undefined, {
-    commitment: COMMITMENT,
-  });
-});
 
 describe("create_group", () => {
   it("rejects invalid parameters", async () => {
@@ -316,11 +292,8 @@ describe("payout, check-in rules and claim", () => {
   it("pays each winner 1.5 entries and the loser nothing", async () => {
     await waitUntil(claimOpens(g));
     await expectError(claim(g, c), /NotEligible/);
-    await claim(g, a);
-    await claim(g, b);
-    assert.equal(await balance(a.token), FUNDS + ENTRY / 2);
-    assert.equal(await balance(b.token), FUNDS + ENTRY / 2);
-    assert.equal(await balance(c.token), FUNDS - ENTRY);
+    assert.equal(await claimReceived(g, a), (3 * ENTRY) / 2);
+    assert.equal(await claimReceived(g, b), (3 * ENTRY) / 2);
     assert.equal(await balance(g.vault), 0);
   });
 
@@ -339,8 +312,7 @@ describe("refund when nobody completes", () => {
     await Promise.all(users.map((u) => join(g, u)));
     await waitUntil(claimOpens(g));
     for (const u of users) {
-      await claim(g, u);
-      assert.equal(await balance(u.token), FUNDS);
+      assert.equal(await claimReceived(g, u), ENTRY);
     }
     assert.equal(await balance(g.vault), 0);
   });
@@ -367,8 +339,7 @@ describe("joining", () => {
       })
     );
     await provider.sendAndConfirm(tx);
-    const token = await fund(moderator.publicKey);
-    await expectError(join(g, { kp: moderator, token }), /ModeratorCannotJoin/);
+    await expectError(join(g, { kp: moderator }), /ModeratorCannotJoin/);
     await join(g, u);
   });
 
@@ -457,11 +428,29 @@ describe("flags and moderator", () => {
   it("pays only the members who are still completed", async () => {
     await waitUntil(claimOpens(g));
     await expectError(claim(g, rejected), /NotEligible/);
-    await claim(g, approved);
-    await claim(g, ignored);
-    assert.equal(await balance(approved.token), FUNDS + ENTRY);
-    assert.equal(await balance(ignored.token), FUNDS + ENTRY);
+    assert.equal(await claimReceived(g, approved), 2 * ENTRY);
+    assert.equal(await claimReceived(g, ignored), 2 * ENTRY);
     assert.equal(await balance(g.vault), 0);
+  });
+});
+
+describe("SOL rounding", () => {
+  it("gives the last winner the remainder and empties the vault", async () => {
+    const [a, b, c] = await newUsers(3);
+    const entry = 5_000_001;
+    const g = await createGroup({ dayLength: 4, entry });
+    await Promise.all([a, b, c].map((u) => join(g, u)));
+    await waitUntil(g.startTs);
+    await Promise.all([a, b].map((u) => checkin(g, u, 0)));
+    await waitUntil(claimOpens(g));
+    const share = Math.floor((3 * entry) / 2);
+    assert.equal(await claimReceived(g, a), share);
+    assert.equal(await claimReceived(g, b), 3 * entry - share);
+    assert.equal(await balance(g.vault), 0);
+  });
+
+  it("rejects an entry below the vault's rent-exempt minimum", async () => {
+    await expectError(createGroup({ dayLength: 5, entry: 1_000 }), /InvalidParams/);
   });
 });
 

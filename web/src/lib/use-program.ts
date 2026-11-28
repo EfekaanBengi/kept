@@ -23,9 +23,6 @@ export const memberPda = (group: PublicKey, user: PublicKey) =>
 
 export const vaultPda = (group: PublicKey) => pda(Buffer.from("vault"), group.toBuffer());
 
-export const MINT = new PublicKey(
-  process.env.NEXT_PUBLIC_MOCK_USDC_MINT || "G8YFwbuiBtHK12EmJ8BHVjAXBHZezAu5DSn25Uo1GPW2"
-);
 export const MODERATOR = process.env.NEXT_PUBLIC_MODERATOR_PUBKEY ?? "";
 export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 

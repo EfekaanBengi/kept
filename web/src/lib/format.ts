@@ -1,11 +1,11 @@
 import { currentLocale, intlLocale, t } from "./i18n";
 import type { GroupView } from "./types";
 
-export const TOKEN_DECIMALS = 6;
-const UNIT = 10 ** TOKEN_DECIMALS;
+/** Entries and payouts are native SOL; amounts are lamports. */
+export const LAMPORTS = 1_000_000_000;
 
-export const usdc = (base: number) =>
-  `${(base / UNIT).toLocaleString(intlLocale(currentLocale()), { maximumFractionDigits: 2 })} USDC`;
+export const sol = (lamports: number) =>
+  `${(lamports / LAMPORTS).toLocaleString(intlLocale(currentLocale()), { maximumFractionDigits: 4 })} SOL`;
 
 export const dateTime = (unixSeconds: number) =>
   new Date(unixSeconds * 1000).toLocaleString(intlLocale(currentLocale()), { dateStyle: "medium", timeStyle: "short" });

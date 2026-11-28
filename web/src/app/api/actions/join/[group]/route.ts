@@ -1,10 +1,9 @@
-import { createAssociatedTokenAccountIdempotentInstruction, getAccount, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { PublicKey, Transaction } from "@solana/web3.js";
 import type { NextRequest } from "next/server";
 import { actionError, actionJson, preflight } from "@/lib/actions";
 import { chain, groupDetail, trusted } from "@/lib/chain";
 import { chainNow, memberAddress } from "@/lib/checkin-tx";
-import { usdc } from "@/lib/format";
+import { sol } from "@/lib/format";
 import { parseWallet } from "@/lib/http";
 import { PROGRAM_ID } from "@/lib/program";
 
@@ -29,14 +28,14 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/actions/
     const now = await chainNow();
     const base = `${site(request)}/api/actions/join/${address}`;
     const closed = now >= g.startTs ? "The group has started; joining is closed" : g.memberCount >= g.maxMembers ? "The group is full" : null;
-    const label = `Join · ${usdc(g.entryAmount)}`;
+    const label = `Join · ${sol(g.entryAmount)}`;
     return actionJson({
       type: "action",
       icon: `${site(request)}/blink-icon.png`,
       title: `Kept · ${g.title}`,
       description:
-        `${g.task}. Entry ${usdc(g.entryAmount)}, pot ${usdc(g.totalDeposited)}, ${g.memberCount}/${g.maxMembers} members. ` +
-        `Starts ${istanbul(g.startTs)}. Those who reach the goal split the pot. Runs on devnet test USDC.`,
+        `${g.task}. Entry ${sol(g.entryAmount)}, pot ${sol(g.totalDeposited)}, ${g.memberCount}/${g.maxMembers} members. ` +
+        `Starts ${istanbul(g.startTs)}. Those who reach the goal split the pot. Runs on Solana devnet.`,
       label,
       ...(closed ? { disabled: true, error: { message: closed } } : {}),
       links: {
@@ -72,25 +71,23 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/actions
     const g = detail.group;
     if ((await chainNow()) >= g.startTs) return actionError(400, "The group has started; joining is closed");
     if (g.memberCount >= g.maxMembers) return actionError(400, "The group is full");
-    const { mint, moderator } = trusted();
+    const { moderator } = trusted();
     if (user.equals(moderator)) return actionError(400, "The moderator wallet can't join groups");
-    if (!g.isPublic && !code) return actionError(400, "Davet kodu gerekli");
+    if (!g.isPublic && !code) return actionError(400, "An invite code is required");
     if (await connection.getAccountInfo(memberAddress(group, user))) return actionError(400, "You already joined this group");
 
-    const userToken = getAssociatedTokenAddressSync(mint, user);
-    const balance = await getAccount(connection, userToken, "confirmed").then((a) => Number(a.amount), () => 0);
-    if (balance < g.entryAmount) {
-      return actionError(400, `Not enough test USDC. Get free test USDC at ${site(request)}/profile.`);
+    const balance = await connection.getBalance(user, "confirmed");
+    if (balance < g.entryAmount + 3_000_000) {
+      return actionError(400, `Not enough devnet SOL. Get some at ${site(request)}/profile.`);
     }
 
     const vault = PublicKey.findProgramAddressSync([Buffer.from("vault"), group.toBuffer()], PROGRAM_ID)[0];
     const join = await program.methods
       .joinGroup(g.isPublic ? null : code)
-      .accountsPartial({ user, group, member: memberAddress(group, user), userToken, vault, tokenProgram: TOKEN_PROGRAM_ID })
+      .accountsPartial({ user, group, member: memberAddress(group, user), vault })
       .instruction();
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
     const tx = new Transaction({ feePayer: user, blockhash, lastValidBlockHeight }).add(
-      createAssociatedTokenAccountIdempotentInstruction(user, userToken, user, mint),
       join
     );
     return actionJson({
