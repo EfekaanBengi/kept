@@ -194,6 +194,7 @@ Bottom tab bar on phones, top bar on desktop: **Keşfet** · **Gruplarım** · *
 - The chain is the source of truth for rules, money and progress; Supabase holds nicknames, task text, photos and check-in records.
 - The share button copies the `/join` link; PLAN step 7 adds the Blink link. A private group's code is only in the invite link, so show it to the creator right after creation and keep it in that browser; the server does not store it.
 - In a mobile browser without a wallet, show "Phantom'da aç" (deep link into Phantom's in-app browser).
+- iPhone Safari (no injected wallet): a "Phantom" adapter uses Phantom deeplinks (`phantom.com/ul/v1`, x25519 + nacl box, session kept in localStorage). Each signature leaves for Phantom and returns to `/phantom/[id]`, which finishes the pending action (sign-in, or sends the signed transaction). Android browsers use the Mobile Wallet Adapter built into wallet-adapter.
 
 ### Pages
 

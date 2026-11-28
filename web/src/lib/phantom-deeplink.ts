@@ -1,0 +1,200 @@
+"use client";
+
+/**
+ * Phantom deeplinks (https://docs.phantom.com/phantom-deeplinks): lets iPhone
+ * Safari, which cannot see the Phantom app, connect and sign by switching to
+ * Phantom and back. Every call leaves the page, so the work that follows a
+ * signature is described up front as a `Pending` action and finished by the
+ * /phantom/[id] callback page.
+ */
+import {
+  BaseMessageSignerWalletAdapter,
+  WalletName,
+  WalletNotConnectedError,
+  WalletReadyState,
+  type TransactionOrVersionedTransaction,
+} from "@solana/wallet-adapter-base";
+import { PublicKey, Transaction, type TransactionVersion } from "@solana/web3.js";
+import bs58 from "bs58";
+import nacl from "tweetnacl";
+
+const BASE = "https://phantom.com/ul/v1";
+const STATE_KEY = "kept:phantom";
+const PENDING_KEY = "kept:phantom:pending";
+
+/** What to do once Phantom returns. Set by the caller right before signing. */
+export type Pending =
+  | { kind: "connect"; returnPath: string }
+  | { kind: "signIn"; returnPath: string; wallet: string; nonce: string }
+  | {
+      kind: "tx";
+      returnPath: string;
+      label: string;
+      /** Private-group invite to keep in this browser once the group exists. */
+      invite?: { group: string; code: string };
+    };
+
+type State = {
+  dappSecret: string; // base58 x25519 secret key; kept from connect onward
+  sharedSecret?: string; // base58
+  session?: string;
+  publicKey?: string;
+};
+
+function load<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
+
+let nextPending: Pending | null = null;
+/** Describe what happens after the next signature (deeplink mode only). */
+export function setNextPending(pending: Pending) {
+  nextPending = pending;
+}
+
+export function takePending(id: string): Pending | null {
+  const stored = load<{ id: string; pending: Pending }>(PENDING_KEY);
+  if (!stored || stored.id !== id) return null;
+  localStorage.removeItem(PENDING_KEY);
+  return stored.pending;
+}
+
+export function loadState(): State | null {
+  return load<State>(STATE_KEY);
+}
+
+export function saveConnection(phantomPublicKey: string, data: string, nonce: string) {
+  const state = loadState();
+  if (!state) throw new Error("Bağlantı bilgisi bulunamadı, tekrar bağlan");
+  const shared = nacl.box.before(bs58.decode(phantomPublicKey), bs58.decode(state.dappSecret));
+  const opened = nacl.box.open.after(bs58.decode(data), bs58.decode(nonce), shared);
+  if (!opened) throw new Error("Phantom yanıtı çözülemedi");
+  const { public_key, session } = JSON.parse(new TextDecoder().decode(opened));
+  save(STATE_KEY, { ...state, sharedSecret: bs58.encode(shared), session, publicKey: public_key });
+  return public_key as string;
+}
+
+export function decryptResponse<T>(data: string, nonce: string): T {
+  const state = loadState();
+  if (!state?.sharedSecret) throw new Error("Oturum bulunamadı, tekrar bağlan");
+  const opened = nacl.box.open.after(bs58.decode(data), bs58.decode(nonce), bs58.decode(state.sharedSecret));
+  if (!opened) throw new Error("Phantom yanıtı çözülemedi");
+  return JSON.parse(new TextDecoder().decode(opened)) as T;
+}
+
+/** Leaves the page for Phantom. The returned promise never settles. */
+function go(method: string, params: Record<string, string>, pending: Pending): Promise<never> {
+  const id = bs58.encode(nacl.randomBytes(8));
+  save(PENDING_KEY, { id, pending });
+  const url = new URL(`${BASE}/${method}`);
+  url.search = new URLSearchParams({ ...params, redirect_link: `${location.origin}/phantom/${id}` }).toString();
+  window.location.assign(url.href);
+  return new Promise<never>(() => {});
+}
+
+function encrypted(payload: Record<string, unknown>) {
+  const state = loadState();
+  if (!state?.sharedSecret || !state.session) throw new WalletNotConnectedError();
+  const nonce = nacl.randomBytes(24);
+  const box = nacl.box.after(
+    new TextEncoder().encode(JSON.stringify({ ...payload, session: state.session })),
+    nonce,
+    bs58.decode(state.sharedSecret)
+  );
+  return {
+    dapp_encryption_public_key: bs58.encode(nacl.box.keyPair.fromSecretKey(bs58.decode(state.dappSecret)).publicKey),
+    nonce: bs58.encode(nonce),
+    payload: bs58.encode(box),
+  };
+}
+
+const currentPath = () => location.pathname + location.search;
+
+function takeNextPending(fallback: Pending): Pending {
+  const pending = nextPending ?? fallback;
+  nextPending = null;
+  return pending;
+}
+
+/** iPhone/iPad browsers other than Phantom's own, where no wallet is injected. */
+export function needsDeeplink(): boolean {
+  if (typeof window === "undefined") return false;
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const w = window as unknown as { phantom?: { solana?: unknown }; solana?: { isPhantom?: boolean } };
+  return ios && !w.phantom?.solana && !w.solana?.isPhantom;
+}
+
+export const PhantomDeeplinkName = "Phantom" as WalletName<"Phantom">;
+
+const ICON =
+  "data:image/svg+xml;base64," +
+  btoa(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#AB9FF2"/><path fill="#fff" d="M28 86c10 0 18-14 22-22 5-11 16-26 34-26 17 0 24 13 24 25 0 15-10 27-20 27-4 0-6-2-6-6 0 4-4 8-9 8-4 0-6-3-6-6 0 4-5 6-9 6-6 0-10-5-30-6Z"/><circle cx="72" cy="60" r="5" fill="#AB9FF2"/><circle cx="90" cy="60" r="5" fill="#AB9FF2"/></svg>'
+  );
+
+export class PhantomDeeplinkAdapter extends BaseMessageSignerWalletAdapter<"Phantom"> {
+  name = PhantomDeeplinkName;
+  url = "https://phantom.com";
+  icon = ICON;
+  readyState = WalletReadyState.Loadable;
+  supportedTransactionVersions: ReadonlySet<TransactionVersion> = new Set(["legacy"] as const);
+  private _publicKey: PublicKey | null = null;
+  private _connecting = false;
+
+  get publicKey() {
+    return this._publicKey;
+  }
+  get connecting() {
+    return this._connecting;
+  }
+
+  async connect(): Promise<void> {
+    const state = loadState();
+    if (state?.session && state.publicKey) {
+      // Restore the session after a page load; sessions do not expire.
+      this._publicKey = new PublicKey(state.publicKey);
+      this.emit("connect", this._publicKey);
+      return;
+    }
+    this._connecting = true;
+    const dapp = nacl.box.keyPair();
+    save(STATE_KEY, { dappSecret: bs58.encode(dapp.secretKey) } satisfies State);
+    return go(
+      "connect",
+      {
+        app_url: location.origin,
+        dapp_encryption_public_key: bs58.encode(dapp.publicKey),
+        cluster: "devnet",
+      },
+      { kind: "connect", returnPath: currentPath() }
+    );
+  }
+
+  async disconnect(): Promise<void> {
+    // Forget the session locally; Phantom keeps nothing that can sign without the user.
+    localStorage.removeItem(STATE_KEY);
+    this._publicKey = null;
+    this.emit("disconnect");
+  }
+
+  async signMessage(message: Uint8Array): Promise<Uint8Array> {
+    if (!this._publicKey) throw new WalletNotConnectedError();
+    const pending = takeNextPending({ kind: "tx", returnPath: currentPath(), label: "İmza" });
+    return go("signMessage", encrypted({ message: bs58.encode(message), display: "utf8" }), pending);
+  }
+
+  async signTransaction<T extends TransactionOrVersionedTransaction<this["supportedTransactionVersions"]>>(
+    transaction: T
+  ): Promise<T> {
+    if (!this._publicKey) throw new WalletNotConnectedError();
+    const tx = transaction as unknown as Transaction;
+    const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
+    const pending = takeNextPending({ kind: "tx", returnPath: currentPath(), label: "İşlem" });
+    return go("signTransaction", encrypted({ transaction: bs58.encode(serialized) }), pending);
+  }
+}

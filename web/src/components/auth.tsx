@@ -3,6 +3,7 @@
 import bs58 from "bs58";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { usePathname, useRouter } from "next/navigation";
+import { setNextPending } from "@/lib/phantom-deeplink";
 import {
   createContext,
   useCallback,
@@ -81,6 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nonceRes = await fetch(`/api/auth/nonce?wallet=${wallet}`, { cache: "no-store" });
       if (!nonceRes.ok) throw new Error(await readError(nonceRes));
       const { nonce, message } = await nonceRes.json();
+      // On iPhone Safari the signature comes back to /phantom/[id], which finishes sign-in.
+      setNextPending({ kind: "signIn", wallet, nonce, returnPath: location.pathname + location.search });
       const signature = await signMessage(new TextEncoder().encode(message));
       const verifyRes = await fetch("/api/auth/verify", {
         method: "POST",
