@@ -129,6 +129,22 @@ export function needsDeeplink(): boolean {
   return ios && !w.phantom?.solana && !w.solana?.isPhantom;
 }
 
+// Leaving for Phantom must follow a tap: iOS also only opens the app from a
+// universal link the user started.
+let lastGesture = 0;
+if (typeof document !== "undefined") {
+  const mark = () => {
+    lastGesture = Date.now();
+  };
+  document.addEventListener("pointerdown", mark, true);
+  document.addEventListener("keydown", mark, true);
+}
+function recentGesture(): boolean {
+  const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+  return !!activation?.isActive || Date.now() - lastGesture < 4000;
+}
+const onCallbackPage = () => location.pathname.startsWith("/phantom/");
+
 export const PhantomDeeplinkName = "Phantom" as WalletName<"Phantom">;
 
 const ICON =
@@ -153,14 +169,20 @@ export class PhantomDeeplinkAdapter extends BaseMessageSignerWalletAdapter<"Phan
     return this._connecting;
   }
 
+  /**
+   * The wallet provider calls this on every page load. It only restores a saved
+   * session: leaving for Phantom here would bounce the user back from every
+   * callback page, and overwrite the key the pending connect response needs.
+   */
+  async autoConnect(): Promise<void> {
+    if (this.restore()) return;
+    // Selecting the wallet in the modal also arrives here, right after a tap.
+    if (recentGesture() && !onCallbackPage()) await this.connect();
+  }
+
   async connect(): Promise<void> {
-    const state = loadState();
-    if (state?.session && state.publicKey) {
-      // Restore the session after a page load; sessions do not expire.
-      this._publicKey = new PublicKey(state.publicKey);
-      this.emit("connect", this._publicKey);
-      return;
-    }
+    if (this.restore()) return;
+    if (onCallbackPage() || !recentGesture()) return;
     this._connecting = true;
     const dapp = nacl.box.keyPair();
     save(STATE_KEY, { dappSecret: bs58.encode(dapp.secretKey) } satisfies State);
@@ -173,6 +195,15 @@ export class PhantomDeeplinkAdapter extends BaseMessageSignerWalletAdapter<"Phan
       },
       { kind: "connect", returnPath: currentPath() }
     );
+  }
+
+  /** Restores a saved session (sessions do not expire). */
+  private restore(): boolean {
+    const state = loadState();
+    if (!state?.session || !state.publicKey) return false;
+    this._publicKey = new PublicKey(state.publicKey);
+    this.emit("connect", this._publicKey);
+    return true;
   }
 
   async disconnect(): Promise<void> {
