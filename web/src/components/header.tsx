@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 import { shortAddress, useAuth } from "./auth";
 import { TopNav } from "./nav";
 import { LanguageSwitch } from "./locale";
+import { ThemeToggle } from "./theme";
 import { t } from "@/lib/i18n";
 
 const subscribe = () => () => {};
@@ -67,6 +68,7 @@ export function Header() {
           <TopNav />
         </div>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <LanguageSwitch />
           {action}
         </div>

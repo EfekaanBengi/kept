@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Theme comes from data-theme on <html> (set before paint from the saved choice or the device). */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 :root {
   --bg: #f6f7f9;
   --surface: #ffffff;
@@ -11,17 +14,15 @@
   --danger: #c2372f;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d0f13;
-    --surface: #161920;
-    --fg: #eef0f4;
-    --muted: #9aa2b1;
-    --line: #262b35;
-    --accent: #3ccf91;
-    --accent-soft: #143528;
-    --danger: #ff7a70;
-  }
+:root[data-theme="dark"] {
+  --bg: #0d0f13;
+  --surface: #161920;
+  --fg: #eef0f4;
+  --muted: #9aa2b1;
+  --line: #262b35;
+  --accent: #3ccf91;
+  --accent-soft: #143528;
+  --danger: #ff7a70;
 }
 
 @theme inline {
@@ -64,6 +65,9 @@ body {
 }
 .wallet-adapter-button-trigger {
   background: var(--accent);
+}
+[data-theme="dark"] .wallet-adapter-button-trigger {
+  color: #0d0f13;
 }
 
 /* Connected wallet next to "Giriş yap": compact, outlined so the sign-in button stays the main action. */

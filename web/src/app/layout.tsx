@@ -5,6 +5,7 @@ import { OnboardingRedirect } from "@/components/auth";
 import { Header } from "@/components/header";
 import { BottomNav } from "@/components/nav";
 import { Providers } from "@/components/providers";
+import { THEME_SCRIPT } from "@/components/theme";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
@@ -23,7 +24,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         <Providers>
           {/* These read the URL, which Cache Components only allows inside Suspense. */}
