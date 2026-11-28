@@ -1,0 +1,85 @@
+"use client";
+
+import { useConnection } from "@solana/wallet-adapter-react";
+import { Transaction } from "@solana/web3.js";
+import bs58 from "bs58";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { decryptResponse, saveConnection, takePending } from "@/lib/phantom-deeplink";
+import { postJson } from "@/lib/use-api";
+import { saveInvite } from "@/lib/use-program";
+
+/** Phantom deeplink callback: finishes the action that sent the user to Phantom. */
+export default function PhantomCallbackPage() {
+  const { id } = useParams<{ id: string }>();
+  const { connection } = useConnection();
+  const [status, setStatus] = useState("Phantom yanıtı işleniyor…");
+  const [error, setError] = useState<string | null>(null);
+  const [back, setBack] = useState("/");
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+
+    async function finish() {
+      const params = new URLSearchParams(window.location.search);
+      const pending = takePending(id);
+      if (!pending) throw new Error("Bu istek bulunamadı veya zaten tamamlandı");
+      setBack(pending.returnPath);
+      if (params.get("errorCode")) {
+        throw new Error(params.get("errorCode") === "4001" ? "Phantom'da iptal edildi" : params.get("errorMessage") ?? "Phantom hata verdi");
+      }
+      const nonce = params.get("nonce");
+      const data = params.get("data");
+      if (!nonce || !data) throw new Error("Phantom yanıtı eksik");
+
+      if (pending.kind === "connect") {
+        const key = params.get("phantom_encryption_public_key");
+        if (!key) throw new Error("Phantom yanıtı eksik");
+        saveConnection(key, data, nonce);
+        // Let the wallet adapter reconnect to this wallet on the next page.
+        localStorage.setItem("walletName", JSON.stringify("Phantom"));
+        return pending.returnPath;
+      }
+      if (pending.kind === "signIn") {
+        const { signature } = decryptResponse<{ signature: string }>(data, nonce);
+        setStatus("Giriş yapılıyor…");
+        await postJson("/api/auth/verify", { wallet: pending.wallet, nonce: pending.nonce, signature });
+        return pending.returnPath;
+      }
+      const { transaction } = decryptResponse<{ transaction: string }>(data, nonce);
+      setStatus(`${pending.label} gönderiliyor…`);
+      const tx = Transaction.from(bs58.decode(transaction));
+      const signature = await connection.sendRawTransaction(tx.serialize());
+      setStatus("Onay bekleniyor…");
+      const latest = await connection.getLatestBlockhash("confirmed");
+      const result = await connection.confirmTransaction({ signature, ...latest }, "confirmed");
+      if (result.value.err) throw new Error("İşlem zincirde başarısız oldu");
+      if (pending.invite) saveInvite(pending.invite.group, pending.invite.code);
+      return pending.returnPath;
+    }
+
+    finish()
+      .then((path) => window.location.replace(path))
+      .catch((e: unknown) => {
+        const text = e instanceof Error ? e.message : String(e);
+        setError(/blockhash/i.test(text) ? "İşlemin süresi doldu, tekrar dene" : text);
+      });
+  }, [id, connection]);
+
+  return (
+    <section className="mx-auto flex max-w-md flex-col gap-4">
+      <h1 className="text-xl font-bold">Phantom</h1>
+      {error ? (
+        <div className="card flex flex-col gap-3">
+          <p role="alert" className="text-danger">{error}</p>
+          <Link href={back} className="btn-primary self-start">Geri dön</Link>
+        </div>
+      ) : (
+        <p className="text-muted">{status}</p>
+      )}
+    </section>
+  );
+}

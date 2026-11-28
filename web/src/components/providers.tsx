@@ -1,18 +1,25 @@
 "use client";
 
 import "@solana/wallet-adapter-react-ui/styles.css";
+import type { Adapter } from "@solana/wallet-adapter-base";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { needsDeeplink, PhantomDeeplinkAdapter } from "@/lib/phantom-deeplink";
 import { AuthProvider } from "./auth";
 
 const endpoint = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
 
-/** Phantom and Solflare register through the Wallet Standard, so no adapters are listed. */
+/**
+ * Phantom and Solflare register through the Wallet Standard and Android gets the
+ * Mobile Wallet Adapter automatically. iPhone Safari sees no wallet, so there
+ * Phantom is reached through deeplinks instead.
+ */
 export function Providers({ children }: { children: ReactNode }) {
+  const [wallets] = useState<Adapter[]>(() => (needsDeeplink() ? [new PhantomDeeplinkAdapter()] : []));
   return (
     <ConnectionProvider endpoint={endpoint}>
-      <WalletProvider wallets={[]} autoConnect>
+      <WalletProvider wallets={wallets} autoConnect>
         <WalletModalProvider>
           <AuthProvider>{children}</AuthProvider>
         </WalletModalProvider>

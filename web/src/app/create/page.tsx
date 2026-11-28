@@ -7,6 +7,7 @@ import { PublicKey } from "@solana/web3.js";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { SignInGate } from "@/components/sign-in-gate";
+import { setNextPending } from "@/lib/phantom-deeplink";
 import { duration } from "@/lib/format";
 import { postJson, txError } from "@/lib/use-api";
 import {
@@ -99,6 +100,12 @@ export default function CreatePage() {
       const group = new PublicKey(meta.group);
       const code = form.isPublic ? null : newInviteCode();
       const inviteHash = code ? await sha256(code) : new Array(32).fill(0);
+      setNextPending({
+        kind: "tx",
+        label: "Grup oluşturma",
+        returnPath: `/g/${meta.group}?created=1`,
+        invite: code ? { group: meta.group, code } : undefined,
+      });
       await program.methods
         .createGroup(
           new BN(groupId),

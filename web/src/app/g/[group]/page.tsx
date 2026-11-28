@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { shortAddress, useAuth } from "@/components/auth";
 import { FaucetButton } from "@/components/faucet-button";
 import { SignInGate } from "@/components/sign-in-gate";
+import { setNextPending } from "@/lib/phantom-deeplink";
 import { countdown, currentDay, dateTime, duration, phase, PHASE_LABEL, usdc } from "@/lib/format";
 import type { GroupView, MemberView } from "@/lib/types";
 import { txError, useApi } from "@/lib/use-api";
@@ -135,6 +136,7 @@ function JoinPanel({ group, members, open, onJoined }: {
     try {
       const groupKey = new PublicKey(group.address);
       const userToken = getAssociatedTokenAddressSync(MINT, publicKey);
+      setNextPending({ kind: "tx", label: "Katılma", returnPath: location.pathname });
       await program.methods
         .joinGroup(group.isPublic ? null : code.trim())
         .accountsPartial({
