@@ -93,8 +93,6 @@ function go(method: string, params: Record<string, string>, pending: Pending): P
   save(PENDING_KEY, { id, pending });
   const url = new URL(`${BASE}/${method}`);
   url.search = new URLSearchParams({ ...params, redirect_link: `${location.origin}/phantom/${id}` }).toString();
-  // External Phantom URL, not an internal page.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(url.href);
   return new Promise<never>(() => {});
 }
