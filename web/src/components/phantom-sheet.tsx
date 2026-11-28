@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cancelPhantomOpen, OPEN_EVENT } from "@/lib/phantom-deeplink";
+import { cancelPhantomOpen, hasPending, OPEN_EVENT } from "@/lib/phantom-deeplink";
 
 /**
  * iPhone only: after a signature request is prepared, the user taps this link
@@ -13,8 +13,19 @@ export function PhantomSheet() {
 
   useEffect(() => {
     const onOpen = (e: Event) => setOpen((e as CustomEvent<{ url: string; label: string }>).detail);
+    // Phantom may return to a new tab. When the user comes back to this one and
+    // the request was finished there, reload so this tab shows the result.
+    let wentAway = false;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") wentAway = true;
+      else if (wentAway && !hasPending()) window.location.reload();
+    };
     window.addEventListener(OPEN_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener(OPEN_EVENT, onOpen);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   if (!open) return null;
