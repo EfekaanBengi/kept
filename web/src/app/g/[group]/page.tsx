@@ -1,6 +1,5 @@
 "use client";
 
-import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import Link from "next/link";
@@ -10,11 +9,11 @@ import { shortAddress, useAuth } from "@/components/auth";
 import { FaucetButton } from "@/components/faucet-button";
 import { SignInGate } from "@/components/sign-in-gate";
 import { setNextPending } from "@/lib/phantom-deeplink";
-import { countdown, currentDay, dateTime, duration, phase, PHASE_LABEL, usdc } from "@/lib/format";
+import { countdown, currentDay, dateTime, duration, phase, PHASE_LABEL, sol } from "@/lib/format";
 import type { GroupView, MemberView } from "@/lib/types";
 import { txError, useApi } from "@/lib/use-api";
 import { useNow } from "@/lib/use-now";
-import { loadInvite, memberPda, MINT, MODERATOR, useKeptProgram, vaultPda } from "@/lib/use-program";
+import { loadInvite, memberPda, MODERATOR, useKeptProgram, vaultPda } from "@/lib/use-program";
 import { useBalances } from "@/lib/use-token-balance";
 import { t } from "@/lib/i18n";
 
@@ -45,8 +44,8 @@ export default function GroupPage() {
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label={t("Pot")} value={usdc(group.totalDeposited)} strong />
-        <Stat label={t("Entry fee")} value={usdc(group.entryAmount)} />
+        <Stat label={t("Pot")} value={sol(group.totalDeposited)} strong />
+        <Stat label={t("Entry fee")} value={sol(group.entryAmount)} />
         <Stat label={t("Members")} value={`${group.memberCount}/${group.maxMembers}`} />
         <Stat label={t("Goal")} value={t("{a}/{b} days", { a: group.requiredCheckins, b: group.totalDays })} />
       </dl>
@@ -131,8 +130,8 @@ function JoinPanel({ group, members, open, onJoined }: {
   if (group.memberCount >= group.maxMembers) return <div className="card text-muted">{t("The group is full.")}</div>;
 
   const isModerator = wallet === MODERATOR;
-  const lowUsdc = balances !== null && balances.usdc < group.entryAmount;
-  const lowSol = balances !== null && balances.sol < 5_000_000;
+  // The entry plus the member account's rent and fees.
+  const lowSol = balances !== null && balances.sol < group.entryAmount + 3_000_000;
 
   async function join() {
     if (!program || !publicKey) return;
@@ -141,7 +140,6 @@ function JoinPanel({ group, members, open, onJoined }: {
     setError(null);
     try {
       const groupKey = new PublicKey(group.address);
-      const userToken = getAssociatedTokenAddressSync(MINT, publicKey);
       setNextPending({ kind: "tx", label: "Join", returnPath: location.pathname });
       await program.methods
         .joinGroup(group.isPublic ? null : code.trim())
@@ -149,11 +147,8 @@ function JoinPanel({ group, members, open, onJoined }: {
           user: publicKey,
           group: groupKey,
           member: memberPda(groupKey, publicKey),
-          userToken,
           vault: vaultPda(groupKey),
-          tokenProgram: TOKEN_PROGRAM_ID,
         })
-        .preInstructions([createAssociatedTokenAccountIdempotentInstruction(publicKey, userToken, publicKey, MINT)])
         .rpc();
       reloadBalances();
       onJoined();
@@ -168,7 +163,7 @@ function JoinPanel({ group, members, open, onJoined }: {
     <SignInGate reason={t("Sign in to join.")}>
       <div className="card flex flex-col gap-3">
         <p>
-          {t("Joining locks {amount} in the vault. Those who finish split the pot; if nobody finishes, everyone gets their money back.", { amount: usdc(group.entryAmount) })}
+          {t("Joining locks {amount} in the vault. Those who finish split the pot; if nobody finishes, everyone gets their money back.", { amount: sol(group.entryAmount) })}
         </p>
         {!group.isPublic && (
           <input className="input" value={code} onChange={(e) => setCode(e.target.value)}
@@ -180,14 +175,14 @@ function JoinPanel({ group, members, open, onJoined }: {
           </p>
         ) : (
           <>
-            {(lowUsdc || lowSol) && (
+            {lowSol && (
               <div className="flex flex-col gap-2 rounded-xl bg-accent-soft p-3 text-sm">
-                <p>{lowUsdc ? t("Your wallet doesn't have enough test USDC.") : t("You need a little devnet SOL for the fee.")}</p>
+                <p>{t("Your wallet doesn't have enough devnet SOL for the entry.")}</p>
                 <FaucetButton onDone={reloadBalances} />
               </div>
             )}
-            <button type="button" onClick={join} disabled={busy || !me || lowUsdc} className="btn-primary">
-              {busy ? t("Waiting for wallet approval…") : t("Join · {amount}", { amount: usdc(group.entryAmount) })}
+            <button type="button" onClick={join} disabled={busy || !me || lowSol} className="btn-primary">
+              {busy ? t("Waiting for wallet approval…") : t("Join · {amount}", { amount: sol(group.entryAmount) })}
             </button>
           </>
         )}
@@ -250,12 +245,12 @@ function ResultsCard({ group, members }: { group: GroupView; members: MemberView
       {group.completedCount > 0 ? (
         <>
           <p>
-            {t("{n} kept their word. {amount} each.", { n: group.completedCount, amount: usdc(payout(group)) })}
+            {t("{n} kept their word. {amount} each.", { n: group.completedCount, amount: sol(payout(group)) })}
           </p>
           <p className="text-sm text-muted">{t("Winners:")} {winners.map((m) => m.nickname ?? shortAddress(m.user)).join(", ")}</p>
         </>
       ) : (
-        <p>{t("Nobody reached the goal; everyone gets the entry fee ({amount}) back.", { amount: usdc(group.entryAmount) })}</p>
+        <p>{t("Nobody reached the goal; everyone gets the entry fee ({amount}) back.", { amount: sol(group.entryAmount) })}</p>
       )}
     </div>
   );
@@ -289,7 +284,6 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
     setError(null);
     try {
       const groupKey = new PublicKey(group.address);
-      const userToken = getAssociatedTokenAddressSync(MINT, publicKey);
       setNextPending({ kind: "tx", label: "Claim my share", returnPath: location.pathname });
       const sig = await program.methods
         .claim()
@@ -297,11 +291,8 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
           user: publicKey,
           group: groupKey,
           member: memberPda(groupKey, publicKey),
-          userToken,
           vault: vaultPda(groupKey),
-          tokenProgram: TOKEN_PROGRAM_ID,
         })
-        .preInstructions([createAssociatedTokenAccountIdempotentInstruction(publicKey, userToken, publicKey, MINT)])
         .rpc();
       setSignature(sig);
     } catch (e) {
@@ -313,7 +304,7 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={claim} disabled={busy} className="btn-primary min-h-14 text-base">
-        {busy ? t("Waiting for wallet approval…") : t("💰 Claim my share · {amount}", { amount: usdc(payout(group)) })}
+        {busy ? t("Waiting for wallet approval…") : t("💰 Claim my share · {amount}", { amount: sol(payout(group)) })}
       </button>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>

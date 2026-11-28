@@ -4,7 +4,7 @@
 
 Kept (as in "promise kept") lets people commit to a fixed task (e.g. "a gym photo every day for 7 days") by paying a fixed entry fee into a group pool.
 
-- Every member deposits the same amount (e.g. 5 USDC) into a vault owned by the program.
+- Every member deposits the same amount of SOL (e.g. 0.05 SOL) into a vault owned by the program.
 - Each day the member takes a proof photo with the in-app camera. A verifier service checks it; if it passes, the check-in is written on-chain.
 - When the challenge ends, members who completed the task split the whole vault equally. Money from members who failed goes to those who succeeded.
 - Nobody takes a cut. Funds are never held by a person, and the rules are fixed when the group is created.
@@ -14,7 +14,7 @@ Kept (as in "promise kept") lets people commit to a fixed task (e.g. "a gym phot
 
 - **Chain:** Solana devnet.
 - **Program:** Anchor 1.2.x (Rust). Program name: `kept`.
-- **Token:** a 6-decimal mock USDC mint we create on devnet. `scripts/seed.ts` creates it and funds the demo wallets.
+- **Currency:** native SOL (lamports) on devnet. The vault is a system-owned PDA, so no token accounts are needed. The entry must be at least the vault's rent-exempt minimum; the last claimant also receives the rounding remainder so the vault ends at zero.
 - **Web app:** Next.js (App Router, TypeScript) + Tailwind. Responsive; must work inside Phantom's in-app mobile browser. Wallets via `@solana/wallet-adapter-react` (Phantom, Solflare).
 - **Camera:** `navigator.mediaDevices.getUserMedia` live preview, capture a frame from `<video>` to `<canvas>`. **No `<input type="file">`** (it allows gallery picks). Camera requires HTTPS: use `next dev --experimental-https` locally and Vercel for the demo. Show a clear error if permission is denied or no camera exists.
 - **Backend:** Next.js API routes in the same project (`web/app/api/...`), deployed to Vercel as one unit. Secrets are server-only.
@@ -38,7 +38,7 @@ Group   PDA ["group", creator, group_id u64 LE]
   metadata_hash: [u8; 32]        // hash of the task description stored in Supabase
   bump: u8
 
-Vault   token account PDA ["vault", group], authority = group PDA
+Vault   system account PDA ["vault", group], holds lamports; only the program signs for it
 
 Member  PDA ["member", group, user]
   group, user: Pubkey
@@ -115,7 +115,7 @@ Run on the local validator with a short `day_length` and real waits to move betw
 - Explore and public group pages need no sign-in. Wallets without a nickname (for example joined through a Blink) show as a shortened address.
 
 ### Trusted groups
-Anyone can call `create_group` directly with their own attestor or token. The app accepts a group only if `group.attestor` is the server's attestor, `group.moderator` is `MODERATOR_PUBKEY` and `group.mint` is the configured mock USDC. Explore, detail, join, Blinks and check-in all enforce this.
+Anyone can call `create_group` directly with their own attestor. The app accepts a group only if `group.attestor` is the server's attestor, `group.moderator` is `MODERATOR_PUBKEY` and `group.mint` is the default key (native SOL; older token groups are ignored). Explore, detail, join, Blinks and check-in all enforce this.
 
 ### `POST /api/checkin`
 Input: `group`, `day`, photo (multipart).
@@ -165,7 +165,7 @@ Rules:
 
 ### Other routes
 - `GET /api/groups?public=true`: Explore list (Supabase metadata + on-chain state).
-- `POST /api/faucet` (demo, session required): tops the wallet up to 100 test USDC and 0.05 devnet SOL when it is below 50 USDC / 0.01 SOL. Signed by the faucet key, which holds the mint authority; the deploy wallet never reaches the server.
+- `POST /api/faucet` (demo, session required): sends 0.2 devnet SOL when the wallet has less than 0.1 SOL. Paid by the faucet key; the deploy wallet never reaches the server.
 - `POST /api/groups/metadata`: stores task text/cover/category, returns `metadata_hash`.
 - `GET /api/groups/[group]/feed`: every check-in photo whose flag window is still open, including late ones from the previous day.
 
@@ -189,7 +189,7 @@ Bottom tab bar on phones, top bar on desktop: **Keşfet** · **Gruplarım** · *
 | `/g/[group]/results` | Results and claim |
 | `/join/[group]?code=` | Invite landing: group summary and "Katıl" |
 | `/review` | Moderator only: disputed photos with reasons, the AI suggestion, "Geçerli" and "Geçersiz" (each calls `resolve_dispute` from the wallet) |
-| `/profile` | Nickname, wallet address, SOL and test USDC balance, sign out |
+| `/profile` | Nickname, wallet address, devnet SOL balance, theme and language, sign out |
 
 - Membership comes from the chain: "My groups" lists `Member` accounts filtered by the wallet (memcmp at offset 40). Supabase holds no membership table.
 - The chain is the source of truth for rules, money and progress; Supabase holds nicknames, task text, photos and check-in records.

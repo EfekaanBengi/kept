@@ -68,10 +68,6 @@ export type Kept = {
           }
         },
         {
-          "name": "userToken",
-          "writable": true
-        },
-        {
           "name": "vault",
           "writable": true,
           "pda": {
@@ -94,8 +90,8 @@ export type Kept = {
           }
         },
         {
-          "name": "tokenProgram",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": []
@@ -143,35 +139,6 @@ export type Kept = {
               }
             ]
           }
-        },
-        {
-          "name": "mint"
-        },
-        {
-          "name": "vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "group"
-              }
-            ]
-          }
-        },
-        {
-          "name": "tokenProgram",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "systemProgram",
@@ -406,11 +373,10 @@ export type Kept = {
           }
         },
         {
-          "name": "userToken",
-          "writable": true
-        },
-        {
           "name": "vault",
+          "docs": [
+            "Holds the entries in SOL; only this program can sign for it (PDA)."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -430,10 +396,6 @@ export type Kept = {
               }
             ]
           }
-        },
-        {
-          "name": "tokenProgram",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "systemProgram",

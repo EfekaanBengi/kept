@@ -50,7 +50,7 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
 export function txError(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
   if (/reject|declin|cancel/i.test(text)) return t("Transaction cancelled");
-  if (/insufficient lamports|0x1\b|debit an account/i.test(text)) return t("Not enough SOL or USDC");
+  if (/insufficient lamports|0x1\b|debit an account/i.test(text)) return t("Not enough SOL");
   const known: Record<string, string> = {
     GroupAlreadyStarted: "The group has started; joining is closed",
     GroupFull: "The group is full",

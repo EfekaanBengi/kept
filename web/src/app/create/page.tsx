@@ -1,7 +1,6 @@
 "use client";
 
 import { BN } from "@anchor-lang/core";
-import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { useRouter } from "next/navigation";
@@ -19,7 +18,6 @@ import {
   saveInvite,
   sha256,
   useKeptProgram,
-  vaultPda,
 } from "@/lib/use-program";
 
 const DAY_LENGTHS = DEMO_MODE ? [60, 300, 3600, 86400] : [86400];
@@ -36,7 +34,7 @@ function randomGroupId(): string {
   return new BN(bytes, "le").toString();
 }
 
-type MetaResponse = { group: string; metadataHash: string; attestor: string; moderator: string; mint: string };
+type MetaResponse = { group: string; metadataHash: string; attestor: string; moderator: string };
 
 export default function CreatePage() {
   const program = useKeptProgram();
@@ -46,7 +44,7 @@ export default function CreatePage() {
     title: "",
     task: t(CATEGORIES.study.task),
     category: "study" as Category,
-    entry: "5",
+    entry: "0.05",
     days: "7",
     jokers: "1",
     maxMembers: "10",
@@ -74,7 +72,7 @@ export default function CreatePage() {
     if (form.title.trim().length < 3) return t("Title must be at least 3 characters");
     if (form.task.trim().length < 3) return t("Task must be at least 3 characters");
     const entry = Number(form.entry);
-    if (!(entry >= 1 && entry <= 1000)) return t("Entry fee must be 1-1000 USDC");
+    if (!(entry >= 0.01 && entry <= 100)) return t("Entry fee must be 0.01-100 SOL");
     if (!Number.isInteger(days) || days < 1 || days > 30) return t("Days must be 1-30");
     if (!Number.isInteger(jokers) || jokers < 0 || required < 1) return t("Jokers must be fewer than days");
     const max = Number(form.maxMembers);
@@ -112,7 +110,7 @@ export default function CreatePage() {
       await program.methods
         .createGroup(
           new BN(groupId),
-          new BN(Math.round(Number(form.entry) * 1_000_000)),
+          new BN(Math.round(Number(form.entry) * 1_000_000_000)),
           new BN(Math.floor(new Date(form.start).getTime() / 1000)),
           new BN(Number(form.dayLength)),
           days,
@@ -127,9 +125,6 @@ export default function CreatePage() {
         .accountsPartial({
           creator: publicKey,
           group,
-          mint: new PublicKey(meta.mint),
-          vault: vaultPda(group),
-          tokenProgram: TOKEN_PROGRAM_ID,
         })
         .rpc();
       if (code) saveInvite(meta.group, code);
@@ -179,7 +174,7 @@ export default function CreatePage() {
               onChange={(e) => set("task")(e.target.value)} placeholder={t("e.g. Play guitar for 30 minutes a day")} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("Entry fee (USDC)")} id="entry">
+            <Field label={t("Entry fee (SOL)")} id="entry">
               <input id="entry" className="input" inputMode="decimal" value={form.entry}
                 onChange={(e) => set("entry")(e.target.value)} />
             </Field>

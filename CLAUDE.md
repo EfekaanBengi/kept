@@ -6,7 +6,7 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - `programs/kept/` — Anchor program (Rust, anchor-lang 1.2.x)
 - `tests/` — program tests (TypeScript)
 - `web/` — Next.js (App Router, TS, Tailwind): UI + `app/api/*` (verifier, daily code, attestor, Blinks)
-- `scripts/seed.ts` — mock USDC mint, demo wallets, demo group
+- `scripts/seed.ts` — demo wallets (devnet SOL) and demo groups
 - Network: **devnet only**
 
 ## Commands
@@ -54,7 +54,7 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - The code decides approval, not the model: `finger_count == code && hand_position == code position && shows_task && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
 - Daily code: per member, derived from HMAC_SHA256(SERVER_SECRET, `group:day:user`) (SPEC §4). The secret never reaches the client.
 - Sign-in is a wallet-signed nonce that sets a session cookie; take the user from the session, never from the request. `/api/checkin` limits attempts (SPEC §4).
-- Accept only groups whose attestor, moderator and mint match the server config.
+- Entries are native SOL in a system-owned vault PDA `["vault", group]`; `group.mint` is `Pubkey::default()` (kept for layout). Accept only groups whose attestor and moderator match the server config and whose mint is the default key.
 - Attestor key and API keys are server-only (`import "server-only"`). Never commit `.env`; add new variables to `.env.example`.
 - The photo check follows the group's own task text (hash-verified group_meta), passed to the model as quoted data; categories (gym, study, reading, other) only add a hint.
 - UI copy: English by default, Turkish via the EN/TR switch. Write UI and API strings in English through `t()` (`web/src/lib/i18n.ts`) and add the Turkish to `TR`; API errors go through `fail()`, which translates by the `kept_lang` cookie. Blinks stay English. Code, comments and docs are in English.

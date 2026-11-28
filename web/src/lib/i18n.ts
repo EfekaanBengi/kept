@@ -54,7 +54,7 @@ export const TR: Record<string, string> = {
 
   // Wallet and transaction errors
   "Transaction cancelled": "İşlem iptal edildi",
-  "Not enough SOL or USDC": "Yetersiz SOL veya USDC bakiyesi",
+  "Not enough SOL": "Yetersiz SOL bakiyesi",
   "The group has started; joining is closed": "Grup başladı, artık katılınamaz",
   "The group is full": "Grup dolu",
   "Wrong invite code": "Davet kodu yanlış",
@@ -85,12 +85,10 @@ export const TR: Record<string, string> = {
   "Day {n}": "{n}. gün",
 
   // Faucet
-  "Sent test USDC and a little devnet SOL": "Test USDC ve biraz devnet SOL gönderildi",
-  "Sent test USDC": "Test USDC gönderildi",
-  "Sent a little devnet SOL": "Biraz devnet SOL gönderildi",
+  "Sent devnet SOL": "Devnet SOL gönderildi",
   "Could not send": "Gönderilemedi",
   "Sending…": "Gönderiliyor…",
-  "Get test USDC": "Test USDC al",
+  "Get devnet SOL": "Devnet SOL al",
 
   // Group card and explore
   "Entry": "Giriş",
@@ -158,7 +156,7 @@ export const TR: Record<string, string> = {
   // Create
   "Title must be at least 3 characters": "Başlık en az 3 karakter olmalı",
   "Task must be at least 3 characters": "Görev en az 3 karakter olmalı",
-  "Entry fee must be 1-1000 USDC": "Giriş ücreti 1-1000 USDC arası olmalı",
+  "Entry fee must be 0.01-100 SOL": "Giriş ücreti 0.01-100 SOL arası olmalı",
   "Days must be 1-30": "Gün sayısı 1-30 arası olmalı",
   "Jokers must be fewer than days": "Joker sayısı gün sayısından az olmalı",
   "Member limit must be 2-300": "Kişi sınırı 2-300 arası olmalı",
@@ -171,7 +169,7 @@ export const TR: Record<string, string> = {
   "e.g. Study every day until finals": "Ör. Finallere kadar her gün ders",
   "Task (photos are checked against this)": "Görev (fotoğraf buna göre kontrol edilir)",
   "e.g. Play guitar for 30 minutes a day": "Ör. Her gün 30 dakika gitar çal",
-  "Entry fee (USDC)": "Giriş ücreti (USDC)",
+  "Entry fee (SOL)": "Giriş ücreti (SOL)",
   "Member limit": "Kişi sınırı",
   "Days": "Gün sayısı",
   "Jokers (days you can skip)": "Joker (atlanabilir gün)",
@@ -211,8 +209,7 @@ export const TR: Record<string, string> = {
   "Invite code": "Davet kodu",
   "This wallet is the moderator and can't join groups. Switch to another account in Phantom to join.":
     "Bu cüzdan moderatör, gruplara katılamaz. Katılmak için Phantom'da başka bir hesaba geç.",
-  "Your wallet doesn't have enough test USDC.": "Cüzdanında yeterli test USDC yok.",
-  "You need a little devnet SOL for the fee.": "İşlem ücreti için biraz devnet SOL gerekiyor.",
+  "Your wallet doesn't have enough devnet SOL for the entry.": "Cüzdanında giriş için yeterli devnet SOL yok.",
   "Join · {amount}": "Katıl · {amount}",
   "Photos and disputes": "Fotoğraflar ve itiraz",
   "You're in ✓ Once the group starts, post your photo here every day.":

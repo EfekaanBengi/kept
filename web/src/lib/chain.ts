@@ -35,12 +35,11 @@ function requirePubkey(name: string): PublicKey {
   return new PublicKey(value);
 }
 
-/** The only attestor, moderator and mint this app accepts (SPEC §4 "Trusted groups"). */
+/** The only attestor and moderator this app accepts (SPEC §4 "Trusted groups"). */
 export function trusted() {
   return {
     attestor: parseSecretKey(process.env.ATTESTOR_SECRET_KEY, "ATTESTOR_SECRET_KEY").publicKey,
     moderator: requirePubkey("MODERATOR_PUBKEY"),
-    mint: requirePubkey("MOCK_USDC_MINT"),
   };
 }
 
@@ -48,7 +47,8 @@ type GroupAccount = Awaited<ReturnType<Program<Kept>["account"]["group"]["fetch"
 
 export function isTrusted(g: GroupAccount): boolean {
   const t = trusted();
-  return g.attestor.equals(t.attestor) && g.moderator.equals(t.moderator) && g.mint.equals(t.mint);
+  // Entries are native SOL: the program sets mint to the default key. Older token groups are ignored.
+  return g.attestor.equals(t.attestor) && g.moderator.equals(t.moderator) && g.mint.equals(PublicKey.default);
 }
 
 /** The group's task from Supabase, only if it matches the hash fixed on-chain. */

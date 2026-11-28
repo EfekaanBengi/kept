@@ -60,6 +60,5 @@ export async function POST(request: Request) {
     metadataHash: hash,
     attestor: t.attestor.toBase58(),
     moderator: t.moderator.toBase58(),
-    mint: t.mint.toBase58(),
   });
 }

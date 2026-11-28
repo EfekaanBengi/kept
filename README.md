@@ -7,7 +7,7 @@ Group commitment pools on Solana. Everyone in a group pays the same entry fee in
 ## Try it (judges)
 1. Use Phantom (or any Wallet Standard wallet). In Phantom, open **Settings → Developer Settings → Testnet Mode** and pick **Solana Devnet**. Without this, signing fails with error `-32603`.
 2. Open the site, connect, sign the sign-in message (it is not a transaction and costs nothing) and choose a nickname.
-3. Open **Profil → Test USDC al** to get 100 test USDC and a little devnet SOL.
+3. Open **Profile → Get devnet SOL** if your wallet has less than 0.1 devnet SOL.
 4. Join a group on **Keşfet** or create one. Pick a category (study, reading, gym or other) and write the task.
 5. Once the group starts, tap **📸 Bugünün fotoğrafını çek** and take a live photo of yourself doing the task while holding up the day's finger count in the shown hand position.
 6. Members can flag photos with a reason in **🖼️ Fotoğraflar ve itiraz**. After the group ends, completers claim their share with **Payımı al**.
@@ -42,7 +42,7 @@ Browser (Next.js, mobile-first, Turkish UI)
 | `programs/kept/` | Anchor program. Accounts: Group, Member, Checkin, Flag. Instructions: create, join, check-in, flag, resolve, claim. |
 | `tests/kept.ts` | Program tests (29) |
 | `web/` | Next.js 16 app: UI and API routes |
-| `scripts/seed.ts` | Mock USDC mint, demo wallets and demo groups on devnet |
+| `scripts/seed.ts` | Demo wallets and demo groups on devnet |
 | `supabase/schema.sql` | Tables and the private `checkins` bucket |
 | `docker/Dockerfile` | Rust, Solana (Agave), Anchor 1.2.2, Surfpool and Node toolchain |
 | `docs/SPEC.md`, `docs/PLAN.md` | Full spec and build plan |
@@ -63,12 +63,12 @@ docker exec soz-dev sh /work/scripts/test.sh     # offline Surfpool + anchor tes
 - keys: the attestor and faucet keys
 - Supabase: the URL and service role key
 - Gemini: the `VISION_*` variables
-- moderator and mint: `MODERATOR_PUBKEY` and the mint
+- moderator: `MODERATOR_PUBKEY`
 
 **Demo data:**
 ```
 npm install
-npm run seed              # mint, demo wallets, results group + live group
+npm run seed              # demo wallets, results group + live group
 npm run seed -- --live-only   # refresh only the live check-in group before a demo
 ```
 
@@ -88,10 +88,10 @@ After a program change, run `npm run copy-idl` in `web/`. Vercel deploys `main` 
 4. **Check-in (40 s):** open the live group and show the personal daily pose. Take the photo and watch the AI check, then the wallet signature and the on-chain record.
 5. **Trust (15 s):** flag a photo with a reason, then show the moderator view with the AI advice. The AI never decides alone.
 
-Before a demo: run `npm run seed -- --live-only`, check that Phantom is in Testnet Mode on Devnet, and check that the wallet has test USDC.
+Before a demo: run `npm run seed -- --live-only`, check that Phantom is in Testnet Mode on Devnet, and check that the wallet has devnet SOL.
 
 ## Security and known limitations
-- The attestor key and API keys live only on the server. The server accepts only groups whose attestor, moderator and mint match its config.
+- The attestor key and API keys live only on the server. The server accepts only groups whose attestor and moderator match its config.
 - For check-ins, the model only reports observations, and rules in code approve. Flags only send a photo to a human moderator, who cannot act on an undisputed photo. In disputes, the model only advises. Task text and flag reasons go to the model as quoted, untrusted data.
 - The MVP has one trusted moderator. The program stops that wallet from joining, but not the same person using another wallet. Production would use independent reviewers.
 - The in-app camera is a UI restriction only, and the API cannot prove a photo is live. The per-member pose, session and attempt limit make cheating harder, but do not rule out pre-taken, edited or generated images.
@@ -99,4 +99,4 @@ Before a demo: run `npm run seed -- --live-only`, check that Phantom is in Testn
 - Private invite codes are visible on-chain in the MVP.
 - Colluding or multi-wallet members can force a review but not a rejection. In large groups, 5 wallets are enough to force one. If the moderator is absent, bad photos stay valid. The 2-vote minimum disables flagging in groups of 2.
 - The public devnet RPC is rate-limited (HTTP 429). Set a dedicated RPC URL for heavier use. The dial.to Blink preview is currently paused, so the app copies a `solana-action:` URL instead.
-- Devnet only; the USDC is a mock token with no value.
+- Devnet only; entries are devnet SOL, which has no value.

@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 use solana_sha256_hasher::hash;
-use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
+use anchor_lang::system_program;
 
 declare_id!("7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK");
 
@@ -29,7 +29,11 @@ pub mod kept {
         metadata_hash: [u8; 32],
     ) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
-        require!(entry_amount > 0, KeptError::InvalidParams);
+        // The vault is a plain system account, so its first deposit must make it rent-exempt.
+        require!(
+            entry_amount >= Rent::get()?.minimum_balance(0),
+            KeptError::InvalidParams
+        );
         require!(start_ts > now, KeptError::InvalidParams);
         require!(day_length > 0 && total_days > 0, KeptError::InvalidParams);
         require!(
@@ -45,7 +49,8 @@ pub mod kept {
 
         let g = &mut ctx.accounts.group;
         g.creator = ctx.accounts.creator.key();
-        g.mint = ctx.accounts.mint.key();
+        // Entries are native SOL; the field stays for account layout compatibility.
+        g.mint = Pubkey::default();
         g.attestor = attestor;
         g.moderator = moderator;
         g.group_id = group_id;
@@ -83,13 +88,12 @@ pub mod kept {
             );
         }
 
-        token::transfer(
+        system_program::transfer(
             CpiContext::new(
-                ctx.accounts.token_program.key(),
-                Transfer {
-                    from: ctx.accounts.user_token.to_account_info(),
+                ctx.accounts.system_program.key(),
+                system_program::Transfer {
+                    from: ctx.accounts.user.to_account_info(),
                     to: ctx.accounts.vault.to_account_info(),
-                    authority: ctx.accounts.user.to_account_info(),
                 },
             ),
             g.entry_amount,
@@ -221,7 +225,7 @@ pub mod kept {
         let opens = decision_deadline(end, g.day_length)?;
         require!(now >= opens, KeptError::ClaimNotOpen);
 
-        let amount = if g.completed_count > 0 {
+        let mut amount = if g.completed_count > 0 {
             require!(m.completed, KeptError::NotEligible);
             g.total_deposited
                 .checked_div(g.completed_count as u64)
@@ -230,19 +234,25 @@ pub mod kept {
             g.entry_amount
         };
 
-        let creator = g.creator;
-        let id_bytes = g.group_id.to_le_bytes();
-        let bump = [g.bump];
-        let seeds: &[&[u8]] = &[b"group", creator.as_ref(), &id_bytes, &bump];
+        // A system account may not be left with less than its rent-exempt minimum, so the
+        // last claimant also receives the rounding remainder (a few lamports).
+        let balance = ctx.accounts.vault.lamports();
+        let left = balance.checked_sub(amount).ok_or(KeptError::MathOverflow)?;
+        if left < Rent::get()?.minimum_balance(0) {
+            amount = balance;
+        }
+
+        let group_key = ctx.accounts.group.key();
+        let bump = [ctx.bumps.vault];
+        let seeds: &[&[u8]] = &[b"vault", group_key.as_ref(), &bump];
         let signer = &[seeds];
 
-        token::transfer(
+        system_program::transfer(
             CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
-                Transfer {
+                ctx.accounts.system_program.key(),
+                system_program::Transfer {
                     from: ctx.accounts.vault.to_account_info(),
-                    to: ctx.accounts.user_token.to_account_info(),
-                    authority: ctx.accounts.group.to_account_info(),
+                    to: ctx.accounts.user.to_account_info(),
                 },
                 signer,
             ),
@@ -346,17 +356,6 @@ pub struct CreateGroup<'info> {
         bump
     )]
     pub group: Account<'info, Group>,
-    pub mint: Account<'info, Mint>,
-    #[account(
-        init,
-        payer = creator,
-        seeds = [b"vault", group.key().as_ref()],
-        bump,
-        token::mint = mint,
-        token::authority = group
-    )]
-    pub vault: Account<'info, TokenAccount>,
-    pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
@@ -374,15 +373,9 @@ pub struct JoinGroup<'info> {
         bump
     )]
     pub member: Account<'info, Member>,
-    #[account(
-        mut,
-        token::mint = group.mint,
-        token::authority = user
-    )]
-    pub user_token: Account<'info, TokenAccount>,
+    /// Holds the entries in SOL; only this program can sign for it (PDA).
     #[account(mut, seeds = [b"vault", group.key().as_ref()], bump)]
-    pub vault: Account<'info, TokenAccount>,
-    pub token_program: Program<'info, Token>,
+    pub vault: SystemAccount<'info>,
     pub system_program: Program<'info, System>,
 }
 
@@ -480,15 +473,9 @@ pub struct Claim<'info> {
         has_one = user @ KeptError::NotAMember
     )]
     pub member: Account<'info, Member>,
-    #[account(
-        mut,
-        token::mint = group.mint,
-        token::authority = user
-    )]
-    pub user_token: Account<'info, TokenAccount>,
     #[account(mut, seeds = [b"vault", group.key().as_ref()], bump)]
-    pub vault: Account<'info, TokenAccount>,
-    pub token_program: Program<'info, Token>,
+    pub vault: SystemAccount<'info>,
+    pub system_program: Program<'info, System>,
 }
 
 // ---------- Errors ----------

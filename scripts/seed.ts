@@ -1,21 +1,11 @@
 /**
- * Demo data (SPEC §6): mock USDC, three demo wallets, a results group and a live group.
+ * Demo data (SPEC §6): three demo wallets with devnet SOL, a results group and a live group.
  *
  *   npx tsx scripts/seed.ts              both groups
  *   npx tsx scripts/seed.ts --live-only  a fresh live group only
  */
 import * as anchor from "@anchor-lang/core";
 import { BN, Program } from "@anchor-lang/core";
-import {
-  AuthorityType,
-  createMint,
-  setAuthority,
-  getAccount,
-  getMint,
-  getOrCreateAssociatedTokenAccount,
-  mintTo,
-  TOKEN_PROGRAM_ID,
-} from "@solana/spl-token";
 import {
   Connection,
   Keypair,
@@ -39,12 +29,10 @@ const KEYS = join(ROOT, "keys");
 const COMMITMENT = "confirmed" as const;
 const OPTIONS = { commitment: COMMITMENT, preflightCommitment: COMMITMENT };
 
-const DECIMALS = 6;
-const UNIT = 10 ** DECIMALS;
-const ENTRY = 5 * UNIT;
-const DEMO_TOKENS = 100 * UNIT;
-const MIN_SOL = 0.02 * LAMPORTS_PER_SOL;
-const TARGET_SOL = 0.05 * LAMPORTS_PER_SOL;
+/** Entries are native SOL. */
+const ENTRY = 0.02 * LAMPORTS_PER_SOL;
+const MIN_SOL = 0.05 * LAMPORTS_PER_SOL;
+const TARGET_SOL = 0.15 * LAMPORTS_PER_SOL;
 const FAUCET_MIN_SOL = 0.2 * LAMPORTS_PER_SOL;
 const FAUCET_TARGET_SOL = 0.5 * LAMPORTS_PER_SOL;
 
@@ -145,23 +133,8 @@ async function main() {
     await sendAndConfirmTransaction(connection, tx, [payer], OPTIONS);
   }
 
-  // The faucet key holds the mint authority, so the web app can hand out test
-  // USDC without ever seeing the deploy wallet (the program upgrade authority).
   const faucet = localKeypair("faucet");
-  const mintKey = localKeypair("mint");
-  if (!(await connection.getAccountInfo(mintKey.publicKey))) {
-    await createMint(connection, payer, faucet.publicKey, null, DECIMALS, mintKey, OPTIONS);
-  }
-  const mintInfo = await getMint(connection, mintKey.publicKey, COMMITMENT);
-  const mint = mintInfo.address;
-  if (mintInfo.mintAuthority?.equals(payer.publicKey)) {
-    await setAuthority(
-      connection, payer, mint, payer, AuthorityType.MintTokens, faucet.publicKey, [], OPTIONS
-    );
-  } else if (!mintInfo.mintAuthority?.equals(faucet.publicKey)) {
-    throw new Error("mint authority is neither the deploy wallet nor keys/faucet.json");
-  }
-  // The faucet pays fees for the test-token handouts in the web app.
+  // The faucet hands out devnet SOL in the web app.
   const faucetSol = await connection.getBalance(faucet.publicKey);
   if (faucetSol < FAUCET_MIN_SOL) {
     await sendAndConfirmTransaction(
@@ -176,18 +149,6 @@ async function main() {
       [payer],
       OPTIONS
     );
-  }
-
-  const tokens: PublicKey[] = [];
-  for (const w of wallets) {
-    const ata = await getOrCreateAssociatedTokenAccount(
-      connection, payer, mint, w.publicKey, false, COMMITMENT, OPTIONS
-    );
-    const have = Number((await getAccount(connection, ata.address, COMMITMENT)).amount);
-    if (have < DEMO_TOKENS) {
-      await mintTo(connection, payer, mint, ata.address, faucet, DEMO_TOKENS - have, [], OPTIONS);
-    }
-    tokens.push(ata.address);
   }
 
   const chainNow = async () => {
@@ -214,7 +175,7 @@ async function main() {
     );
     const vault = pda(Buffer.from("vault"), group.toBuffer());
     const startTs = (await chainNow()) + startIn;
-    const task = "Her gün spor fotoğrafı";
+    const task = "Work out every day";
     // Same JSON shape the web API hashes, so the stored title matches on-chain.
     const metadata = JSON.stringify({ title, task, category: "gym" });
     await saveMeta({
@@ -230,7 +191,7 @@ async function main() {
         [...createHash("sha256").update(metadata).digest()]
       )
       .accountsPartial({
-        creator: payer.publicKey, group, mint, vault, tokenProgram: TOKEN_PROGRAM_ID,
+        creator: payer.publicKey, group,
       })
       .rpc();
     return { group, vault, startTs, dayLength, metadata };
@@ -238,14 +199,13 @@ async function main() {
 
   console.log(`RPC:        ${rpc}`);
   console.log(`Program:    ${program.programId}`);
-  console.log(`Mock USDC:  ${mint}`);
   console.log(`Faucet:     ${faucet.publicKey}`);
   console.log(`Attestor:   ${attestor.publicKey}`);
   console.log(`Moderator:  ${moderator}`);
   wallets.forEach((w, i) => console.log(`Demo ${i + 1}:     ${w.publicKey}`));
 
   if (!liveOnly) {
-    const results = await createGroup("Sonuç grubu", 60, 30);
+    const results = await createGroup("Demo results group", 60, 30);
     console.log(`\nResults group: ${results.group}`);
     for (const [i, w] of wallets.entries()) {
       if (i > 0) await sleep(400);
@@ -254,7 +214,7 @@ async function main() {
         .accountsPartial({
           user: w.publicKey, group: results.group,
           member: memberOf(results.group, w.publicKey),
-          userToken: tokens[i], vault: results.vault, tokenProgram: TOKEN_PROGRAM_ID,
+          vault: results.vault,
         })
         .signers([w])
         .rpc();
@@ -280,7 +240,7 @@ async function main() {
     console.log(`  claim opens in ${opens - (await chainNow())} s (${new Date(opens * 1000).toISOString()})`);
   }
 
-  const live = await createGroup("Canlı grup", 300, 90);
+  const live = await createGroup("Demo live group", 300, 90);
   console.log(`\nLive group:    ${live.group}`);
   console.log(`  join closes in ${live.startTs - (await chainNow())} s`);
 }
