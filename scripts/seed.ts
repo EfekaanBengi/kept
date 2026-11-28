@@ -83,7 +83,11 @@ async function main() {
   const attestor = parseSecret(requireEnv("ATTESTOR_SECRET_KEY"));
   const moderator = new PublicKey(requireEnv("MODERATOR_PUBKEY"));
 
-  const connection = new Connection(rpc, COMMITMENT);
+  const connection = new Connection(rpc, {
+    commitment: COMMITMENT,
+    // Confirm over HTTP polling at a calm pace instead of many websocket retries.
+    confirmTransactionInitialTimeout: 90_000,
+  });
   const provider = new anchor.AnchorProvider(connection, new anchor.Wallet(payer), OPTIONS);
   const program = new Program<Kept>(idl as Kept, provider);
 
@@ -131,6 +135,13 @@ async function main() {
     const clock = await connection.getAccountInfo(SYSVAR_CLOCK_PUBKEY, COMMITMENT);
     return Number(clock!.data.readBigInt64LE(32));
   };
+  // Sleep for the remaining time instead of polling every second; the public
+  // devnet RPC rate-limits busy clients (HTTP 429).
+  const waitForChain = async (ts: number) => {
+    for (let now = await chainNow(); now < ts; now = await chainNow()) {
+      await sleep(Math.max(ts - now, 1) * 1000 + 500);
+    }
+  };
   const pda = (...seeds: Buffer[]) =>
     PublicKey.findProgramAddressSync(seeds, program.programId)[0];
   const memberOf = (group: PublicKey, user: PublicKey) =>
@@ -170,6 +181,7 @@ async function main() {
     const results = await createGroup("Sonuç grubu", 60, 30);
     console.log(`\nResults group: ${results.group}`);
     for (const [i, w] of wallets.entries()) {
+      if (i > 0) await sleep(400);
       await program.methods
         .joinGroup(null)
         .accountsPartial({
@@ -181,7 +193,7 @@ async function main() {
         .rpc();
     }
     console.log("  3 wallets joined; waiting for the start");
-    while ((await chainNow()) < results.startTs) await sleep(1000);
+    await waitForChain(results.startTs);
 
     for (const w of wallets.slice(0, 2)) {
       const member = memberOf(results.group, w.publicKey);
