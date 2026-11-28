@@ -65,3 +65,15 @@ body {
 .wallet-adapter-button-trigger {
   background: var(--accent);
 }
+
+/* Connected wallet next to "Giriş yap": compact, outlined so the sign-in button stays the main action. */
+.header-wallet .wallet-adapter-button-trigger {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--fg);
+  padding: 0 0.6rem;
+  max-width: 9.5rem;
+}
+.header-wallet .wallet-adapter-button-start-icon {
+  margin-right: 6px;
+}
