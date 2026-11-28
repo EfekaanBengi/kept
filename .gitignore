@@ -1,0 +1,11 @@
+target/
+.anchor/
+test-ledger/
+node_modules/
+.next/
+.vercel/
+.env
+.env.local
+*.keypair.json
+keys/
+.DS_Store
