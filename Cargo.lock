@@ -842,6 +842,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57d8d8ce877200136358e0bbff3a77965875db3af755a11e1fa6b1b3e2df13ea"
 
 [[package]]
+name = "kept"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "solana-sha256-hasher",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1958,15 +1967,6 @@ dependencies = [
  "thiserror 2.0.21",
  "wasm-bindgen",
  "zeroize",
-]
-
-[[package]]
-name = "soz"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
- "anchor-spl",
- "solana-sha256-hasher",
 ]
 
 [[package]]

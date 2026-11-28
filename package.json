@@ -1,5 +1,5 @@
 {
-  "name": "soz",
+  "name": "kept",
   "private": true,
   "scripts": {
     "seed": "tsx scripts/seed.ts"

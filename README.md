@@ -1,4 +1,4 @@
-# Söz
+# Kept
 
 Group commitment pools on Solana. Everyone pays the same entry fee, posts one verified photo per day, and the members who keep their promise split the pot. No house cut; the program holds the funds and the rules are fixed at creation.
 
@@ -16,7 +16,7 @@ anchor test
 Web app setup arrives in PLAN step 3.
 
 ## Status
-- [x] Anchor program written and type-checked (`cargo check -p soz`)
+- [x] Anchor program written and type-checked (`cargo check -p kept`)
 - [ ] Program tests
 - [ ] Devnet deploy + seed
 - [ ] Web app

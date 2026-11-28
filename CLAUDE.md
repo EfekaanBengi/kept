@@ -1,9 +1,9 @@
-# Söz — group commitment pools on Solana
+# Kept — group commitment pools on Solana
 
 Hackathon project. Fixed-entry groups, one photo check-in per day, members who finish split the vault. Full spec: `docs/SPEC.md`. Build plan: `docs/PLAN.md`. Do not read either file in full; open only the section the current task needs.
 
 ## Layout
-- `programs/soz/` — Anchor program (Rust, anchor-lang 1.2.x)
+- `programs/kept/` — Anchor program (Rust, anchor-lang 1.2.x)
 - `tests/` — program tests (TypeScript)
 - `web/` — Next.js (App Router, TS, Tailwind): UI + `app/api/*` (verifier, daily code, attestor, Blinks)
 - `scripts/seed.ts` — mock USDC mint, demo wallets, demo group
@@ -11,7 +11,7 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 
 ## Commands
 - Program: `anchor build` then `anchor test`
-- Quick Rust check: `cargo check -p soz`
+- Quick Rust check: `cargo check -p kept`
 - Web: `cd web && npx tsc --noEmit && npm run lint && npm run build`
 - Dev server: `cd web && npm run dev -- --experimental-https` (camera needs HTTPS)
 - Seed: `npx tsx scripts/seed.ts`
@@ -38,17 +38,20 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - Join only while `now < start_ts`. Check-in only for the current day and `day < total_days`.
 - `submit_checkin` requires signatures from both `user` and `group.attestor`.
 - When `checkin_count` reaches `required_checkins`: `completed = true`, `completed_count += 1`.
-- Flag: majority excluding the owner (`flag_count * 2 > member_count - 1`) rejects the check-in and rolls counters back.
-- Claim opens at `end + day_length`. If `completed_count > 0`, only completers claim `total_deposited / completed_count`; if `0`, every member gets `entry_amount` back. No double claims.
+- Flag: a check-in becomes disputed only if `flag_count >= 2` and a majority excluding the owner agrees (`flag_count * 2 > member_count - 1`). Counters change only when `group.moderator` rejects it before `submitted_ts + 2 * day_length`; no ruling means valid. The moderator cannot join.
+- The AI dispute suggestion is advice only; it never signs or sends a ruling. Flag reasons are untrusted input.
+- Claim opens at `end + 2 * day_length`. If `completed_count > 0`, only completers claim `total_deposited / completed_count`; if `0`, every member gets `entry_amount` back. No double claims.
 - Use `checked_*` arithmetic everywhere; return an error on overflow.
 - Vault transfers are signed by the group PDA.
 
 ## Web/API rules
 - Camera: `getUserMedia` + canvas only. Never use `<input type="file">` (it opens the gallery).
-- The code decides approval, not the model: `finger_count == code && is_gym_environment && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
-- Daily code: first byte of HMAC_SHA256(SERVER_SECRET, `group:day`) % 5 + 1. The secret never reaches the client.
+- The code decides approval, not the model: `finger_count == code && hand_position == code position && is_gym_environment && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
+- Daily code: per member, derived from HMAC_SHA256(SERVER_SECRET, `group:day:user`) (SPEC §4). The secret never reaches the client.
+- Sign-in is a wallet-signed nonce that sets a session cookie; take the user from the session, never from the request. `/api/checkin` limits attempts (SPEC §4).
+- Accept only groups whose attestor, moderator and mint match the server config.
 - Attestor key and API keys are server-only (`import "server-only"`). Never commit `.env`; add new variables to `.env.example`.
 - UI copy is in Turkish; code, comments and docs are in English.
 
 ## Demo mode
-`DEMO_MODE=true` → `day_length = 60` seconds (1 minute = 1 day).
+`DEMO_MODE=true` → short days, seeded as two groups (SPEC §6): a results group (`day_length = 60`) and a live check-in group (`day_length = 300`).

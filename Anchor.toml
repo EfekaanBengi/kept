@@ -5,11 +5,11 @@ anchor_version = "1.2.2"
 resolution = true
 skip-lint = false
 
-[programs.localnet]
-soz = "6DBpHpJdA6833PX8CY17mHP1J7j1KurcbsmsqCwmTAmc"
-
 [programs.devnet]
-soz = "6DBpHpJdA6833PX8CY17mHP1J7j1KurcbsmsqCwmTAmc"
+kept = "7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK"
+
+[programs.localnet]
+kept = "7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK"
 
 [provider]
 cluster = "localnet"
@@ -17,3 +17,5 @@ wallet = "~/.config/solana/id.json"
 
 [scripts]
 test = "npx ts-mocha -p ./tsconfig.json -t 1000000 'tests/**/*.ts'"
+
+[hooks]
