@@ -40,6 +40,7 @@ export function PhantomSheet() {
       <div className="card flex w-full max-w-sm flex-col gap-3" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
         <h2 id="phantom-sheet-title" className="text-lg font-semibold">{open.label}</h2>
         <p className="text-sm text-muted">Phantom açılacak. Orada onayla, sonra otomatik olarak buraya dönersin.</p>
+        <p className="text-xs text-muted">Kept devnet&apos;te çalışır: Phantom&apos;da Testnet Mode açık ve Solana Devnet seçili olmalı.</p>
         <a href={open.url} className="btn-primary" onClick={() => setOpen(null)}>
           Phantom&apos;da onayla
         </a>

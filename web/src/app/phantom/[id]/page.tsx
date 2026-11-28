@@ -44,7 +44,14 @@ export default function PhantomCallbackPage() {
       const code = params.get("errorCode");
       if (code) {
         const message = params.get("errorMessage") ?? "Phantom hata verdi";
-        throw new Error(code === "4001" ? "Phantom'da iptal edildi" : `${message} (${code})`);
+        if (code === "4001") throw new Error("Phantom'da iptal edildi");
+        // Seen on a real iPhone: a devnet session while Phantom was not in Testnet Mode.
+        if (code === "-32603") {
+          throw new Error(
+            "Phantom imzalayamadı. Phantom'da Ayarlar → Developer Settings → Testnet Mode'u açıp Solana Devnet'i seç, sonra buradaki cüzdan menüsünden bağlantıyı kesip tekrar bağlan."
+          );
+        }
+        throw new Error(`${message} (${code})`);
       }
       const nonce = params.get("nonce");
       const data = params.get("data");
