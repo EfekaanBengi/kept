@@ -1,4 +1,5 @@
 import { BN } from "@anchor-lang/core";
+import { isCategory } from "@/lib/categories";
 import { PublicKey } from "@solana/web3.js";
 import { chain, metadataHash, trusted } from "@/lib/chain";
 import { fail, json, sameOrigin } from "@/lib/http";
@@ -6,7 +7,6 @@ import { PROGRAM_ID } from "@/lib/program";
 import { getSessionWallet } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
-const CATEGORIES = new Set(["gym"]);
 const text = (v: unknown, min: number, max: number) =>
   typeof v === "string" && v.trim().length >= min && v.trim().length <= max ? v.trim() : null;
 
@@ -22,9 +22,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const title = text(body?.title, 3, 60);
   const task = text(body?.task, 3, 200);
-  const category = typeof body?.category === "string" ? body.category : "gym";
+  const category = body?.category ?? "gym";
   const groupId = typeof body?.groupId === "string" && /^\d{1,20}$/.test(body.groupId) ? body.groupId : null;
-  if (!title || !task || !groupId || !CATEGORIES.has(category) || typeof body?.isPublic !== "boolean") {
+  if (!title || !task || !groupId || !isCategory(category) || typeof body?.isPublic !== "boolean") {
     return fail(400, "Başlık 3-60, görev 3-200 karakter olmalı");
   }
 

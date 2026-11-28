@@ -7,6 +7,7 @@ import { PublicKey } from "@solana/web3.js";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { SignInGate } from "@/components/sign-in-gate";
+import { CATEGORIES, type Category } from "@/lib/categories";
 import { setNextPending } from "@/lib/phantom-deeplink";
 import { duration } from "@/lib/format";
 import { postJson, txError } from "@/lib/use-api";
@@ -42,7 +43,8 @@ export default function CreatePage() {
   const router = useRouter();
   const [form, setForm] = useState({
     title: "",
-    task: "Her gün spor fotoğrafı",
+    task: CATEGORIES.study.task as string,
+    category: "study" as Category,
     entry: "5",
     days: "7",
     jokers: "1",
@@ -94,7 +96,7 @@ export default function CreatePage() {
         groupId,
         title: form.title.trim(),
         task: form.task.trim(),
-        category: "gym",
+        category: form.category,
         isPublic: form.isPublic,
       });
       const group = new PublicKey(meta.group);
@@ -142,13 +144,38 @@ export default function CreatePage() {
       <h1 className="text-2xl font-bold">Grup oluştur</h1>
       <SignInGate reason="Grup oluşturmak için giriş yap.">
         <form onSubmit={submit} className="card flex flex-col gap-4">
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">Ne için söz veriyorsunuz?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.keys(CATEGORIES) as Category[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={form.category === key}
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      category: key,
+                      // Swap in the template unless the user wrote their own task.
+                      task: Object.values(CATEGORIES).some((c) => c.task === f.task) || !f.task ? CATEGORIES[key].task : f.task,
+                    }))
+                  }
+                  className={`min-h-12 rounded-xl border px-3 text-left text-sm font-medium ${
+                    form.category === key ? "border-accent bg-accent-soft text-accent" : "border-line"
+                  }`}
+                >
+                  {CATEGORIES[key].emoji} {CATEGORIES[key].label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <Field label="Başlık" id="title">
             <input id="title" className="input" value={form.title} maxLength={60}
-              onChange={(e) => set("title")(e.target.value)} placeholder="Ör. 7 gün spor" />
+              onChange={(e) => set("title")(e.target.value)} placeholder="Ör. Finallere kadar her gün ders" />
           </Field>
-          <Field label="Görev" id="task">
+          <Field label="Görev (fotoğraf buna göre kontrol edilir)" id="task">
             <input id="task" className="input" value={form.task} maxLength={200}
-              onChange={(e) => set("task")(e.target.value)} />
+              onChange={(e) => set("task")(e.target.value)} placeholder="Ör. Her gün 30 dakika gitar çal" />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Giriş ücreti (USDC)" id="entry">

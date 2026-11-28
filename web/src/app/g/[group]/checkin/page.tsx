@@ -16,6 +16,7 @@ type Code = {
   totalDays: number;
   dayEndsAt: number;
   checkedInToday: boolean;
+  task: string;
   fingerCount: number;
   handPosition: string;
   instruction: string;
@@ -211,7 +212,7 @@ function CheckinCamera({ group }: { group: string }) {
             Fotoğraf çek
           </button>
           <p className="text-center text-xs text-muted">
-            Fotoğraf bu ekrandan canlı çekilir; galeriden seçilemez. Spor ortamı görünmeli.
+            Fotoğraf bu ekrandan canlı çekilir; galeriden seçilemez. Görevi yaparken çek: {code.task}.
           </p>
         </>
       )}

@@ -7,6 +7,8 @@ import type { Kept } from "@/idl/kept";
 import { keptProgram } from "./program";
 import { supabase } from "./supabase";
 import type { GroupView, MemberView } from "./types";
+import { CATEGORIES, isCategory } from "./categories";
+import type { Task } from "./vision";
 
 let cached: { connection: Connection; program: Program<Kept> } | null = null;
 
@@ -47,6 +49,14 @@ type GroupAccount = Awaited<ReturnType<Program<Kept>["account"]["group"]["fetch"
 export function isTrusted(g: GroupAccount): boolean {
   const t = trusted();
   return g.attestor.equals(t.attestor) && g.moderator.equals(t.moderator) && g.mint.equals(t.mint);
+}
+
+/** The group's task from Supabase, only if it matches the hash fixed on-chain. */
+export async function groupTask(group: string, onChainHash: number[]): Promise<Task> {
+  const { data } = await supabase().from("group_meta").select("task,category,metadata_hash").eq("group_pubkey", group).maybeSingle();
+  const valid = !!data && data.metadata_hash === Buffer.from(onChainHash).toString("hex");
+  const category = valid && isCategory(data.category) ? data.category : "gym";
+  return { text: valid && data.task ? data.task : CATEGORIES[category].task || "Her gün spor yap", category };
 }
 
 export const metadataHash = (title: string, task: string, category: string) =>

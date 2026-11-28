@@ -1,6 +1,6 @@
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { chain, isTrusted, trusted } from "./chain";
+import { chain, groupTask, isTrusted, trusted } from "./chain";
 import { chainNow, checkinAddress, memberAddress } from "./checkin-tx";
 import { dailyCode } from "./daily-code";
 import { PROGRAM_ID } from "./program";
@@ -157,7 +157,8 @@ export async function openDisputes(): Promise<ReviewItem[]> {
     const code = dailyCode(groupAddress, c.account.day, user);
     let advice = (row?.ai_review as DisputeAdvice | null) ?? null;
     if (!advice && row?.photo_path) {
-      advice = await adviceFor(row.id, row.photo_path, code.fingerCount, code.handPosition, (reasons ?? []).map((r) => r.reason));
+      const task = await groupTask(groupAddress, g.metadataHash);
+      advice = await adviceFor(row.id, row.photo_path, code.fingerCount, code.handPosition, (reasons ?? []).map((r) => r.reason), task);
     }
     items.push({
       checkin: c.publicKey.toBase58(),
@@ -185,12 +186,13 @@ async function adviceFor(
   path: string,
   fingerCount: number,
   position: Parameters<typeof adviseDispute>[2],
-  reasons: string[]
+  reasons: string[],
+  task: Parameters<typeof adviseDispute>[4]
 ): Promise<DisputeAdvice | null> {
   try {
     const { data } = await supabase().storage.from("checkins").download(path);
     if (!data) return null;
-    const advice = await adviseDispute(Buffer.from(await data.arrayBuffer()), fingerCount, position, reasons);
+    const advice = await adviseDispute(Buffer.from(await data.arrayBuffer()), fingerCount, position, reasons, task);
     await supabase().from("checkins").update({ ai_review: advice }).eq("id", rowId);
     return advice;
   } catch (e) {

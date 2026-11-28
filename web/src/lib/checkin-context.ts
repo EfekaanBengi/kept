@@ -1,6 +1,7 @@
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { chain, isTrusted } from "./chain";
+import { chain, groupTask, isTrusted } from "./chain";
+import type { Task } from "./vision";
 import { chainNow, checkinAddress, memberAddress } from "./checkin-tx";
 
 type Ok = {
@@ -11,6 +12,7 @@ type Ok = {
   totalDays: number;
   dayEndsAt: number;
   checkedInToday: boolean;
+  task: Task;
 };
 type Fail = { ok: false; status: number; error: string };
 
@@ -31,5 +33,6 @@ export async function checkinContext(groupAddress: string, wallet: string): Prom
   const day = Math.floor((now - start) / length);
   if (day >= g.totalDays) return { ok: false, status: 409, error: "Meydan okuma bitti" };
   const checkedInToday = !!(await connection.getAccountInfo(checkinAddress(member, day)));
-  return { ok: true, group, user, day, totalDays: g.totalDays, dayEndsAt: start + (day + 1) * length, checkedInToday };
+  const task = await groupTask(groupAddress, g.metadataHash);
+  return { ok: true, group, user, day, totalDays: g.totalDays, dayEndsAt: start + (day + 1) * length, checkedInToday, task };
 }
