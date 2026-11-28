@@ -465,6 +465,28 @@ describe("flags and moderator", () => {
   });
 });
 
+describe("large groups", () => {
+  it("disputes on the fifth flag without a majority", async () => {
+    const [owner, ...voters] = await newUsers(11);
+    const g = await createGroup({ dayLength: 20, startIn: 25, maxMembers: 11 });
+    await Promise.all([owner, ...voters].map((u) => join(g, u)));
+    await waitUntil(g.startTs);
+    await checkin(g, owner, 0);
+
+    await Promise.all(voters.slice(0, 4).map((u) => flag(g, u, owner)));
+    const before = await checkinState(g, owner);
+    assert.equal(before.flagCount, 4);
+    assert.isFalse(before.disputed);
+
+    // 5 of 10 voters is exactly half, so only the cap can open the dispute.
+    await flag(g, voters[4], owner);
+    const after = await checkinState(g, owner);
+    assert.isTrue(after.disputed);
+    assert.isFalse(after.rejected);
+    await expectError(flag(g, voters[5], owner), /AlreadyDisputed/);
+  });
+});
+
 describe("small groups and the flag window", () => {
   it("cannot dispute with a single flag in a two-member group", async () => {
     const [a, b] = await newUsers(2);

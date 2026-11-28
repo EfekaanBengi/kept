@@ -5,6 +5,8 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 declare_id!("7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK");
 
 pub const MIN_FLAGS_TO_DISPUTE: u16 = 2;
+/// In large groups this many flags are enough without a majority.
+pub const FLAGS_ALWAYS_DISPUTE: u16 = 5;
 
 #[program]
 pub mod kept {
@@ -163,9 +165,13 @@ pub mod kept {
         let c = &mut ctx.accounts.checkin;
         c.flag_count = c.flag_count.checked_add(1).ok_or(KeptError::MathOverflow)?;
 
-        // A dispute needs a majority of members excluding the owner, and at least
-        // MIN_FLAGS_TO_DISPUTE votes. It only asks the moderator to look.
-        if c.flag_count >= MIN_FLAGS_TO_DISPUTE && (c.flag_count as u32) * 2 > voters {
+        // A dispute needs at least MIN_FLAGS_TO_DISPUTE votes, plus either a majority
+        // of members excluding the owner or FLAGS_ALWAYS_DISPUTE votes. It only asks
+        // the moderator to look.
+        let majority = (c.flag_count as u32) * 2 > voters;
+        if c.flag_count >= MIN_FLAGS_TO_DISPUTE
+            && (majority || c.flag_count >= FLAGS_ALWAYS_DISPUTE)
+        {
             c.disputed = true;
         }
         Ok(())
