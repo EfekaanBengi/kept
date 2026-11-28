@@ -334,9 +334,11 @@ function InvitePanel({ group }: { group: GroupView }) {
 
   const query = code ? `?code=${encodeURIComponent(code)}` : "";
   const link = `${window.location.origin}/join/${group.address}${query}`;
-  // Blink: any Solana Actions client (dial.to, wallets, X with a blink extension) renders a join card.
+  // The invite link is also a Blink: actions.json maps /join/* to the Actions API, so
+  // blink-aware wallets and X extensions unfurl it as a join card. The raw action URL
+  // is for blink inspectors and other Actions clients.
   const action = `${window.location.origin}/api/actions/join/${group.address}${query}`;
-  const blink = `https://dial.to/?action=${encodeURIComponent(`solana-action:${action}`)}&cluster=devnet`;
+  const blink = `solana-action:${action}`;
   async function copy(kind: "link" | "blink") {
     await navigator.clipboard.writeText(kind === "link" ? link : blink);
     setCopied(kind);
@@ -356,10 +358,10 @@ function InvitePanel({ group }: { group: GroupView }) {
           {copied === "link" ? "Kopyalandı ✓" : "Linki kopyala"}
         </button>
         <button type="button" onClick={() => copy("blink")} className="min-h-11 rounded-xl border border-accent px-4 text-sm font-semibold text-accent">
-          {copied === "blink" ? "Blink kopyalandı ✓" : "Blink linkini kopyala"}
+          {copied === "blink" ? "Action adresi kopyalandı ✓" : "Solana Action adresini kopyala"}
         </button>
       </div>
-      <p className="text-xs text-muted">Blink linki X&apos;te ya da dial.to&apos;da &quot;Katıl&quot; kartı olarak açılır; oradan doğrudan katılınabilir.</p>
+      <p className="text-xs text-muted">Davet linki aynı zamanda bir Blink: Blink destekleyen cüzdanlarda ve X&apos;te &quot;Katıl&quot; kartı olarak açılır.</p>
     </div>
   );
 }
