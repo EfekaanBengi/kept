@@ -137,6 +137,7 @@ export async function groupDetail(address: PublicKey): Promise<{ group: GroupVie
         user: m.account.user.toBase58(),
         nickname: nick.get(m.account.user.toBase58()) ?? null,
         checkinCount: m.account.checkinCount,
+        lastDay: m.account.lastDay === 0xffffffff ? null : m.account.lastDay,
         completed: m.account.completed,
         claimed: m.account.claimed,
       }))
