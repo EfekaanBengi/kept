@@ -81,6 +81,7 @@ export default function PhantomCallbackPage() {
       if (result.value.err) throw new Error("İşlem zincirde başarısız oldu");
       if (pending.invite) saveInvite(pending.invite.group, pending.invite.code);
       if (pending.confirmCheckin) await postJson("/api/checkin/confirm", pending.confirmCheckin).catch(() => undefined);
+      if (pending.flagReason) await postJson("/api/flags/reason", pending.flagReason).catch(() => undefined);
       return pending.returnPath;
     }
 

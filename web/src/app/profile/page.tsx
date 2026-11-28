@@ -1,6 +1,7 @@
 "use client";
 
 import { LAMPORTS_PER_SOL } from "@solana/web3.js";
+import Link from "next/link";
 import { useAuth } from "@/components/auth";
 import { FaucetButton } from "@/components/faucet-button";
 import { SignInGate } from "@/components/sign-in-gate";
@@ -21,7 +22,9 @@ export default function ProfilePage() {
               <p className="text-sm text-muted">Takma ad</p>
               <p className="text-lg font-semibold">{me.nickname ?? "—"}</p>
               {me.wallet === MODERATOR && (
-                <p className="text-sm text-accent">Moderatör cüzdanı (gruplara katılamaz)</p>
+                <p className="text-sm text-accent">
+                  Moderatör cüzdanı (gruplara katılamaz) · <Link href="/review" className="underline">İnceleme sayfası</Link>
+                </p>
               )}
             </div>
             <div>

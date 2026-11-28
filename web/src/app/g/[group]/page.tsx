@@ -58,6 +58,7 @@ export default function GroupPage() {
         <p className="text-muted">Ödemeler bitişten {duration(2 * group.dayLength)} sonra açılır (itiraz ve moderatör süresi).</p>
       </div>
 
+      {(p === "reviewing" || p === "claimable") && <ResultsCard group={group} members={members} />}
       <JoinPanel group={group} members={members} open={p === "upcoming"} onJoined={reload} />
       <InvitePanel group={group} />
 
@@ -193,25 +194,125 @@ function JoinPanel({ group, members, open, onJoined }: {
   );
 }
 
-/** A member's view: today's check-in button while the challenge runs. */
+/** A member's view: check-in while it runs, the photo feed, then the claim. */
 function MemberPanel({ group, member }: { group: GroupView; member: MemberView }) {
   const now = useNow();
   const p = now ? phase(group, now) : "upcoming";
   const day = now ? currentDay(group, now) : 0;
-  if (p !== "active") {
+  const feed = (
+    <Link href={`/g/${group.address}/feed`} className="min-h-11 rounded-xl border border-line px-4 py-3 text-center text-sm font-semibold">
+      🖼️ Fotoğraflar ve itiraz
+    </Link>
+  );
+  if (p === "upcoming") {
+    return <div className="card font-medium text-accent">Bu gruptasın ✓ Grup başlayınca her gün buradan fotoğraf atacaksın.</div>;
+  }
+  if (p === "claimable") return <ClaimPanel group={group} member={member} />;
+  if (p === "reviewing") {
     return (
-      <div className="card font-medium text-accent">
-        Bu gruptasın ✓{p === "upcoming" && " Grup başlayınca her gün buradan fotoğraf atacaksın."}
+      <div className="flex flex-col gap-3">
+        <div className="card text-sm">
+          Meydan okuma bitti. Son fotoğraflar için itiraz ve moderatör süresi sürüyor; ödemeler{" "}
+          {countdown(group.startTs + (group.totalDays + 2) * group.dayLength - now)} sonra açılacak.
+        </div>
+        {feed}
       </div>
     );
   }
-  if (member.lastDay === day) {
-    return <div className="card font-medium text-accent">Bugünkü check-in tamam ✓ ({member.checkinCount}/{group.requiredCheckins})</div>;
-  }
   return (
-    <Link href={`/g/${group.address}/checkin`} className="btn-primary min-h-14 text-base">
-      📸 Bugünün fotoğrafını çek
-    </Link>
+    <div className="flex flex-col gap-3">
+      {member.lastDay === day ? (
+        <div className="card font-medium text-accent">Bugünkü check-in tamam ✓ ({member.checkinCount}/{group.requiredCheckins})</div>
+      ) : (
+        <Link href={`/g/${group.address}/checkin`} className="btn-primary min-h-14 text-base">
+          📸 Bugünün fotoğrafını çek
+        </Link>
+      )}
+      {feed}
+    </div>
+  );
+}
+
+/** Payout per the program: completers split the pot; if nobody completed, everyone gets the entry back. */
+function payout(group: GroupView) {
+  return group.completedCount > 0 ? Math.floor(group.totalDeposited / group.completedCount) : group.entryAmount;
+}
+
+function ResultsCard({ group, members }: { group: GroupView; members: MemberView[] }) {
+  const winners = members.filter((m) => m.completed);
+  return (
+    <div className="card flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">Sonuçlar</h2>
+      {group.completedCount > 0 ? (
+        <>
+          <p>
+            <strong>{group.completedCount}</strong> kişi sözünü tuttu. Kişi başı <strong className="text-accent">{usdc(payout(group))}</strong>.
+          </p>
+          <p className="text-sm text-muted">Kazananlar: {winners.map((m) => m.nickname ?? shortAddress(m.user)).join(", ")}</p>
+        </>
+      ) : (
+        <p>Kimse hedefe ulaşmadı; herkes giriş ücretini ({usdc(group.entryAmount)}) geri alır.</p>
+      )}
+    </div>
+  );
+}
+
+function ClaimPanel({ group, member }: { group: GroupView; member: MemberView }) {
+  const program = useKeptProgram();
+  const { publicKey } = useWallet();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [signature, setSignature] = useState<string | null>(null);
+  const eligible = group.completedCount === 0 || member.completed;
+
+  if (member.claimed || signature) {
+    return (
+      <div className="card flex flex-col gap-1 font-medium text-accent">
+        Payını aldın ✓
+        {signature && (
+          <a className="text-sm underline" target="_blank" rel="noreferrer" href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`}>
+            İşlemi Solana Explorer&apos;da gör
+          </a>
+        )}
+      </div>
+    );
+  }
+  if (!eligible) return <div className="card text-muted">Bu sefer hedefe ulaşamadın; ödeme alamıyorsun.</div>;
+
+  async function claim() {
+    if (!program || !publicKey) return setError("Cüzdanını bağla");
+    setBusy(true);
+    setError(null);
+    try {
+      const groupKey = new PublicKey(group.address);
+      const userToken = getAssociatedTokenAddressSync(MINT, publicKey);
+      setNextPending({ kind: "tx", label: "Payımı al", returnPath: location.pathname });
+      const sig = await program.methods
+        .claim()
+        .accountsPartial({
+          user: publicKey,
+          group: groupKey,
+          member: memberPda(groupKey, publicKey),
+          userToken,
+          vault: vaultPda(groupKey),
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .preInstructions([createAssociatedTokenAccountIdempotentInstruction(publicKey, userToken, publicKey, MINT)])
+        .rpc();
+      setSignature(sig);
+    } catch (e) {
+      setError(txError(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" onClick={claim} disabled={busy} className="btn-primary min-h-14 text-base">
+        {busy ? "Cüzdan onayı bekleniyor…" : `💰 Payımı al · ${usdc(payout(group))}`}
+      </button>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </div>
   );
 }
 
