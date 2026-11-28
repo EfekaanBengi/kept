@@ -17,6 +17,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/groups/[gro
       totalDays: c.totalDays,
       dayEndsAt: c.dayEndsAt,
       checkedInToday: c.checkedInToday,
+      task: c.task.text,
       ...dailyCode(group, c.day, wallet),
     });
   } catch (e) {

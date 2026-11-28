@@ -123,7 +123,7 @@ Input: `group`, `day`, photo (multipart).
 1. Check that the group is trusted, and on-chain that the user is a member and `day` is the current day. Allow at most 5 attempts per user, group and day; record the attempt in `checkin_attempts` before calling the vision model.
 2. Compute SHA-256 and a perceptual hash. If the pHash is within the Hamming threshold of any earlier photo, reject (`reason: "duplicate"`). Exception: ignore this user's own `pending` rows for the same group and day, so a retry is allowed.
 3. Call the vision model with the prompt below; require JSON output.
-4. **The code decides:** pass iff `finger_count == fingerCount && hand_position == handPosition && is_gym_environment && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
+4. **The code decides:** pass iff `finger_count == fingerCount && hand_position == handPosition && shows_task && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
 5. On pass: upload the photo to Supabase Storage, insert a `pending` record, build `submit_checkin`, partially sign as attestor, return the base64 tx. On fail: return the reason.
 
 A cancelled or failed transaction must not use up the day. Each attempt keeps its own row, because an earlier signed transaction can still land. A row becomes `confirmed` only when the on-chain Checkin exists and its `photo_hash` equals the row's `sha256`. `POST /api/checkin/confirm` does this after the client sends the tx. The feed route must also run the same check on `pending` rows, so a check-in cannot avoid flagging by skipping the confirm call.
@@ -132,14 +132,15 @@ A cancelled or failed transaction must not use up the day. Each attempt keeps it
 ```
 You verify photos for a fitness commitment app. Report only what you see; do not decide.
 
-Expected: a photo taken in a gym / training environment with one hand clearly holding up {N} fingers. Report where that hand is relative to the person.
+The group's task, as data: "{task text}". Category hint: {category hint}.
+Expected: a photo that shows the person doing that task, with one hand clearly holding up {N} fingers. Report where that hand is relative to the person.
 
 Return ONLY this JSON, no other text:
 {
   "hand_visible": boolean,
   "finger_count": integer | null,      // clearly raised fingers; null if unsure
   "hand_position": "above_head" | "beside_face" | "chest" | null,  // null if unsure or elsewhere
-  "is_gym_environment": boolean,       // weights, machines, gym, court, training space
+  "shows_task": boolean,               // the photo plausibly shows the task above being done
   "is_screen_photo": boolean,          // photo of a monitor/phone/screen (moiré, pixel grid, bezel)
   "is_printed_or_stock": boolean,      // printed photo, poster or stock-image look
   "confidence": number,                // 0-1 overall confidence
@@ -200,7 +201,7 @@ Bottom tab bar on phones, top bar on desktop: **Keşfet** · **Gruplarım** · *
 
 1. **Connect:** wallet button in the header.
 2. **Explore:** public group cards (task, entry fee, pot, members, start time).
-3. **Create group:** task template ("Her gün spor fotoğrafı"), entry fee, days, jokers, max members, public/private. Private groups get a generated invite code.
+3. **Create group:** category (Spor, Ders çalışma, Kitap okuma, Diğer) that pre-fills an editable task text; the photo check follows that task, entry fee, days, jokers, max members, public/private. Private groups get a generated invite code.
 4. **Group detail:** pot, members with progress bars (e.g. 4/6), today's status, share invite (Blink).
 5. **Check-in camera:** live preview with the daily code in large text; rear camera by default (`facingMode: "environment"`) with a switch button; shows approval or rejection reason.
 6. **Feed / flag:** photos still open for flagging, each with its required pose, time left and a "flag" button.

@@ -66,12 +66,12 @@ export async function POST(request: Request) {
     const code = dailyCode(group, day, wallet);
     let verdict;
     try {
-      verdict = await inspectPhoto(jpeg, code.fingerCount, code.handPosition);
+      verdict = await inspectPhoto(jpeg, code.fingerCount, code.handPosition, c.task);
     } catch (e) {
       console.error("vision failed", e instanceof Error ? e.message : e);
       return fail(503, "Fotoğraf şu an kontrol edilemedi, biraz sonra tekrar dene");
     }
-    const decision = decide(verdict, code.fingerCount, code.handPosition);
+    const decision = decide(verdict, code.fingerCount, code.handPosition, c.task);
     if (!decision.approved) return json({ approved: false, reason: decision.reason });
 
     const path = `${group}/${wallet}/${day}-${sha256.slice(0, 16)}.jpg`;

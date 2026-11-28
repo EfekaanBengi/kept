@@ -51,11 +51,12 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 
 ## Web/API rules
 - Camera: `getUserMedia` + canvas only. Never use `<input type="file">` (it opens the gallery).
-- The code decides approval, not the model: `finger_count == code && hand_position == code position && is_gym_environment && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
+- The code decides approval, not the model: `finger_count == code && hand_position == code position && shows_task && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
 - Daily code: per member, derived from HMAC_SHA256(SERVER_SECRET, `group:day:user`) (SPEC §4). The secret never reaches the client.
 - Sign-in is a wallet-signed nonce that sets a session cookie; take the user from the session, never from the request. `/api/checkin` limits attempts (SPEC §4).
 - Accept only groups whose attestor, moderator and mint match the server config.
 - Attestor key and API keys are server-only (`import "server-only"`). Never commit `.env`; add new variables to `.env.example`.
+- The photo check follows the group's own task text (hash-verified group_meta), passed to the model as quoted data; categories (gym, study, reading, other) only add a hint.
 - UI copy is in Turkish; code, comments and docs are in English.
 
 ## Demo mode
