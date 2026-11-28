@@ -38,7 +38,8 @@ export default function PhantomCallbackPage() {
       const pending = takePending(id);
       kind = pending?.kind ?? "none";
       log("callback", `${kind} keys=${[...params.keys()].join(",")}`);
-      if (!pending) throw new Error("Bu istek bulunamadı veya zaten tamamlandı");
+      // Phantom sometimes opens the callback twice; the second one has nothing left to do.
+      if (!pending) return "/";
       setBack(pending.returnPath);
       const code = params.get("errorCode");
       if (code) {
