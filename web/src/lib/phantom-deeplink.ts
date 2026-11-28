@@ -244,7 +244,7 @@ export class PhantomDeeplinkAdapter extends BaseMessageSignerWalletAdapter<"Phan
   async signMessage(message: Uint8Array): Promise<Uint8Array> {
     if (!this._publicKey) throw new WalletNotConnectedError();
     const pending = takeNextPending({ kind: "tx", returnPath: currentPath(), label: "İmza" });
-    return go("signMessage", encrypted({ message: bs58.encode(message), display: "utf8" }), pending);
+    return go("signMessage", encrypted({ message: bs58.encode(message) }), pending);
   }
 
   async signTransaction<T extends TransactionOrVersionedTransaction<this["supportedTransactionVersions"]>>(
