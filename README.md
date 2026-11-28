@@ -23,7 +23,7 @@ Web app: copy `web/.env.local` values per `.env.example`, then `cd web && npm in
 - [x] Devnet deploy + seed (program `7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK`)
 - [x] Web app scaffold: wallet, sign-in, nickname, navigation
 - [x] Groups: create, explore, join, detail, my groups, profile, test USDC faucet
-- [ ] Verifier + camera
+- [x] Verifier + camera: per-member daily pose, live camera, Gemini check, attestor-signed check-in
 - [ ] Blinks
 - [x] Vercel deploy (camera and phone test still to do)
 

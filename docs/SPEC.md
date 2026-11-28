@@ -19,7 +19,7 @@ Kept (as in "promise kept") lets people commit to a fixed task (e.g. "a gym phot
 - **Camera:** `navigator.mediaDevices.getUserMedia` live preview, capture a frame from `<video>` to `<canvas>`. **No `<input type="file">`** (it allows gallery picks). Camera requires HTTPS: use `next dev --experimental-https` locally and Vercel for the demo. Show a clear error if permission is denied or no camera exists.
 - **Backend:** Next.js API routes in the same project (`web/app/api/...`), deployed to Vercel as one unit. Secrets are server-only.
 - **Storage:** Supabase. Photos in Supabase Storage; group metadata, check-in records and perceptual hashes in Postgres. On-chain we keep only rules, money state and the photo's SHA-256.
-- **AI:** a vision-capable LLM API, selectable via env: `VISION_PROVIDER`, `VISION_API_KEY`, `VISION_MODEL`.
+- **AI:** a vision-capable LLM API, selectable via env: `VISION_PROVIDER`, `VISION_API_KEY`, `VISION_MODEL`, optional `VISION_FALLBACK_MODEL`. Implemented provider: `gemini` (structured JSON output). Photos are re-encoded to JPEG (max 1280 px, EXIF stripped) before hashing, so the on-chain hash is of the stored file; duplicates use a 64-bit dHash with Hamming distance <= 6.
 
 ## 3. Program design
 

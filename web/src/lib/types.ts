@@ -21,6 +21,8 @@ export type MemberView = {
   user: string;
   nickname: string | null;
   checkinCount: number;
+  /** Day index of the latest check-in, or null before the first one. */
+  lastDay: number | null;
   completed: boolean;
   claimed: boolean;
 };

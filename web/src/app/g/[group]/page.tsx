@@ -3,6 +3,7 @@
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { shortAddress, useAuth } from "@/components/auth";
@@ -119,8 +120,8 @@ function JoinPanel({ group, members, open, onJoined }: {
   }, []);
 
   const wallet = publicKey?.toBase58();
-  const isMember = !!wallet && members.some((m) => m.user === wallet);
-  if (isMember) return <div className="card font-medium text-accent">Bu gruptasın ✓</div>;
+  const membership = wallet ? members.find((m) => m.user === wallet) : undefined;
+  if (membership) return <MemberPanel group={group} member={membership} />;
   if (!open) return null;
   if (group.memberCount >= group.maxMembers) return <div className="card text-muted">Grup dolu.</div>;
 
@@ -189,6 +190,28 @@ function JoinPanel({ group, members, open, onJoined }: {
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </div>
     </SignInGate>
+  );
+}
+
+/** A member's view: today's check-in button while the challenge runs. */
+function MemberPanel({ group, member }: { group: GroupView; member: MemberView }) {
+  const now = useNow();
+  const p = now ? phase(group, now) : "upcoming";
+  const day = now ? currentDay(group, now) : 0;
+  if (p !== "active") {
+    return (
+      <div className="card font-medium text-accent">
+        Bu gruptasın ✓{p === "upcoming" && " Grup başlayınca her gün buradan fotoğraf atacaksın."}
+      </div>
+    );
+  }
+  if (member.lastDay === day) {
+    return <div className="card font-medium text-accent">Bugünkü check-in tamam ✓ ({member.checkinCount}/{group.requiredCheckins})</div>;
+  }
+  return (
+    <Link href={`/g/${group.address}/checkin`} className="btn-primary min-h-14 text-base">
+      📸 Bugünün fotoğrafını çek
+    </Link>
   );
 }
 

@@ -32,6 +32,8 @@ export type Pending =
       label: string;
       /** Private-group invite to keep in this browser once the group exists. */
       invite?: { group: string; code: string };
+      /** Check-in to mark confirmed once the transaction lands. */
+      confirmCheckin?: { group: string; day: number };
     };
 
 type State = {

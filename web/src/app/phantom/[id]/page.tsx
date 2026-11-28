@@ -80,6 +80,7 @@ export default function PhantomCallbackPage() {
       const result = await connection.confirmTransaction({ signature, ...latest }, "confirmed");
       if (result.value.err) throw new Error("İşlem zincirde başarısız oldu");
       if (pending.invite) saveInvite(pending.invite.group, pending.invite.code);
+      if (pending.confirmCheckin) await postJson("/api/checkin/confirm", pending.confirmCheckin).catch(() => undefined);
       return pending.returnPath;
     }
 
