@@ -76,7 +76,7 @@ Day index: `day = (now - start_ts) / day_length`. End: `end_ts = start_ts + tota
    - Creates Checkin, `checkin_count += 1`; on reaching `required_checkins`: `completed = true`, `group.completed_count += 1`.
 4. `flag_checkin()`
    - Flagger is a member of the same group, not the owner, inside the flag window, check-in not already disputed.
-   - Creates Flag, `flag_count += 1`. If `flag_count >= 2` and `flag_count * 2 > member_count - 1`: `disputed = true`. Counters do not change.
+   - Creates Flag, `flag_count += 1`. If `flag_count >= 2` and (`flag_count * 2 > member_count - 1` or `flag_count >= 5`): `disputed = true`. Counters do not change.
    - `resolve_dispute(reject: bool)`: signed by `group.moderator`, only for a disputed, unresolved check-in, while `now < submitted_ts + 2 * day_length`. Sets `resolved = true`, `rejected = reject`. On reject: owner's `checkin_count -= 1`; if the owner was completed and is now below the threshold, `completed = false`, `completed_count -= 1`. With no ruling in time the check-in stays valid.
 5. `claim()`
    - Opens at `end_ts + 2 * day_length` (last decision deadline passed). Not already claimed.
@@ -97,6 +97,7 @@ Run on the local validator with a short `day_length` and real waits to move betw
 - Moderator reject lowers `completed_count`; moderator approve keeps it; no ruling keeps it.
 - A non-moderator ruling, ruling on an undisputed check-in, ruling twice and ruling after the deadline fail. The moderator cannot join.
 - In a 2-member group, a single flag does not dispute.
+- In a large group (11 members), 4 flags do not dispute and the 5th does, without a majority.
 - Double claim fails.
 
 ## 4. Verifier service (Next.js API routes)
@@ -226,4 +227,4 @@ Mobile-first: design for a 360 px wide phone first, then widen for desktop. No h
 - If the verifier is down, members can miss days through no fault of their own; jokers only partly cover this.
 - MVP uses a single attestor; production would use several independent verifiers.
 - Private invite codes are visible on-chain in the MVP.
-- Colluding or multi-wallet members can force a review but not a rejection. If the moderator is absent, bad photos stay valid. The 2-vote minimum disables flagging in groups of 2.
+- Colluding or multi-wallet members can force a review but not a rejection; in large groups 5 wallets are enough for that, which can add to the moderator's workload. If the moderator is absent, bad photos stay valid. The 2-vote minimum disables flagging in groups of 2.

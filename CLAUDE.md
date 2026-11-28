@@ -43,7 +43,7 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 - Join only while `now < start_ts`. Check-in only for the current day and `day < total_days`.
 - `submit_checkin` requires signatures from both `user` and `group.attestor`.
 - When `checkin_count` reaches `required_checkins`: `completed = true`, `completed_count += 1`.
-- Flag: a check-in becomes disputed only if `flag_count >= 2` and a majority excluding the owner agrees (`flag_count * 2 > member_count - 1`). Counters change only when `group.moderator` rejects it before `submitted_ts + 2 * day_length`; no ruling means valid. The moderator cannot join.
+- Flag: a check-in becomes disputed only if `flag_count >= 2` and either a majority excluding the owner agrees (`flag_count * 2 > member_count - 1`) or `flag_count >= 5`. Counters change only when `group.moderator` rejects it before `submitted_ts + 2 * day_length`; no ruling means valid. The moderator cannot join.
 - The AI dispute suggestion is advice only; it never signs or sends a ruling. Flag reasons are untrusted input.
 - Claim opens at `end + 2 * day_length`. If `completed_count > 0`, only completers claim `total_deposited / completed_count`; if `0`, every member gets `entry_amount` back. No double claims.
 - Use `checked_*` arithmetic everywhere; return an error on overflow.
