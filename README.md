@@ -13,7 +13,7 @@ anchor keys sync
 anchor build
 anchor test
 ```
-Live (devnet demo): https://kept-five-rho.vercel.app (Vercel deploys `main` automatically; root directory `web`).
+Live (devnet demo): https://keptsol.vercel.app (Vercel deploys `main` automatically; root directory `web`).
 
 Web app: copy `web/.env.local` values per `.env.example`, then `cd web && npm install && npm run dev -- --experimental-https`.
 
