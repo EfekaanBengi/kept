@@ -62,13 +62,13 @@ export async function groupTask(group: string, onChainHash: number[]): Promise<T
 export const metadataHash = (title: string, task: string, category: string) =>
   createHash("sha256").update(JSON.stringify({ title, task, category })).digest("hex");
 
-type Meta = { group_pubkey: string; title: string; task: string; category: string; metadata_hash: string };
+type Meta = { group_pubkey: string; title: string; task: string; category: string; metadata_hash: string; is_public: boolean | null };
 
 async function metaFor(addresses: string[]): Promise<Map<string, Meta>> {
   if (!addresses.length) return new Map();
   const { data } = await supabase()
     .from("group_meta")
-    .select("group_pubkey,title,task,category,metadata_hash")
+    .select("group_pubkey,title,task,category,metadata_hash,is_public")
     .in("group_pubkey", addresses);
   return new Map((data ?? []).map((m: Meta) => [m.group_pubkey, m]));
 }
@@ -104,9 +104,14 @@ async function views(entries: { publicKey: PublicKey; account: GroupAccount }[])
     .sort((a, b) => b.startTs - a.startTs);
 }
 
+/**
+ * Explore: public groups, minus any unlisted in group_meta (is_public = false), e.g.
+ * duplicate demo data. Unlisted groups still open from their link.
+ */
 export async function publicGroups(): Promise<GroupView[]> {
-  const all = await chain().program.account.group.all();
-  return views(all.filter((e) => e.account.isPublic));
+  const all = (await chain().program.account.group.all()).filter((e) => e.account.isPublic);
+  const meta = await metaFor(all.map((e) => e.publicKey.toBase58()));
+  return views(all.filter((e) => meta.get(e.publicKey.toBase58())?.is_public !== false));
 }
 
 /** Groups the wallet joined or created. Member layout: discriminator, group (8), user (40). */
