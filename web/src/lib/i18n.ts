@@ -368,7 +368,7 @@ export const TR: Record<string, string> = {
   "Cancel this group? Everyone who joined gets their entry back.": "Bu grup iptal edilsin mi? Katılan herkes giriş ücretini geri alır.",
   "The creator cancelled this group. Every member can take their entry back.": "Grubu açan kişi grubu iptal etti. Her üye giriş ücretini geri alabilir.",
   "Get my deposit back": "Depozitomu geri al",
-  "Closes your member and check-in records and returns their rent.": "Üyelik ve check-in kayıtlarını kapatır, depozitolarını geri verir.",
+  "Closes your member, check-in and flag records and returns their rent.": "Üyelik, check-in ve itiraz kayıtlarını kapatır, depozitolarını geri verir.",
   "Deposit returned ✓": "Depozito iade edildi ✓",
   "Close group · get the deposit back": "Grubu kapat · depozitoyu geri al",
   "No spots left": "Yer kalmadı",

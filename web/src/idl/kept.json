@@ -122,6 +122,51 @@
       "args": []
     },
     {
+      "name": "close_flag",
+      "docs": [
+        "After claims open, a flagger closes their flag and gets the rent back. By then every",
+        "flag window is over, so closing a flag cannot allow a second flag. `owner` and `day`",
+        "identify the flagged check-in, which must belong to this group (it may be closed)."
+      ],
+      "discriminator": [
+        233,
+        206,
+        136,
+        55,
+        250,
+        237,
+        132,
+        51
+      ],
+      "accounts": [
+        {
+          "name": "flagger",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "flag"
+          ]
+        },
+        {
+          "name": "group"
+        },
+        {
+          "name": "flag",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "owner",
+          "type": "pubkey"
+        },
+        {
+          "name": "day",
+          "type": "u32"
+        }
+      ]
+    },
+    {
       "name": "close_group",
       "docs": [
         "The creator closes the group once the vault is empty and every member account is",

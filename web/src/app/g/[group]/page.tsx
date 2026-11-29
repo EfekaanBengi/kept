@@ -133,7 +133,7 @@ function JoinPanel({ group, members, open, onJoined }: {
 
   const wallet = publicKey?.toBase58();
   const membership = wallet ? members.find((m) => m.user === wallet) : undefined;
-  if (membership) return <MemberPanel group={group} member={membership} />;
+  if (membership) return <MemberPanel group={group} member={membership} members={members} />;
   if (!open) return null;
   if (group.memberCount >= group.maxMembers) return <div className="card text-muted">{t("The group is full.")}</div>;
 
@@ -204,7 +204,7 @@ function JoinPanel({ group, members, open, onJoined }: {
 }
 
 /** A member's view: check-in while it runs, the photo feed, then the claim. */
-function MemberPanel({ group, member }: { group: GroupView; member: MemberView }) {
+function MemberPanel({ group, member, members }: { group: GroupView; member: MemberView; members: MemberView[] }) {
   const now = useNow();
   const p = now ? phase(group, now) : "upcoming";
   const day = now ? currentDay(group, now) : 0;
@@ -216,7 +216,7 @@ function MemberPanel({ group, member }: { group: GroupView; member: MemberView }
   if (p === "upcoming") {
     return <div className="card font-medium text-accent">{t("You're in ✓ Once the group starts, post your photo here every day.")}</div>;
   }
-  if (p === "claimable") return <ClaimPanel group={group} member={member} />;
+  if (p === "claimable") return <ClaimPanel group={group} member={member} members={members} />;
   if (p === "reviewing") {
     return (
       <div className="flex flex-col gap-3">
@@ -268,7 +268,7 @@ function ResultsCard({ group, members }: { group: GroupView; members: MemberView
 }
 
 /** Closes the member's records (member + check-ins) and returns their rent. */
-function DepositPanel({ group }: { group: GroupView }) {
+function DepositPanel({ group, members }: { group: GroupView; members: MemberView[] }) {
   const program = useKeptProgram();
   const { connection } = useConnection();
   const { publicKey } = useWallet();
@@ -286,13 +286,30 @@ function DepositPanel({ group }: { group: GroupView }) {
       const member = memberPda(groupKey, publicKey);
       const days = Array.from({ length: group.totalDays }, (_, d) => checkinPda(member, d));
       const infos = await connection.getMultipleAccountsInfo(days, "confirmed");
-      // A transaction fits about 25 extra accounts; longer groups leave the rest open.
-      const checkins = days.filter((_, i) => infos[i]).slice(0, 25);
+      // A transaction fits only so many accounts; very long groups leave the rest open.
+      const checkins = days.filter((_, i) => infos[i]).slice(0, 20);
+      // Flags this wallet raised in this group: match each flag's check-in to (owner, day).
+      const flags = await program.account.flag.all([{ memcmp: { offset: 8 + 32, bytes: publicKey.toBase58() } }]);
+      const owners = new Map<string, { owner: PublicKey; day: number }>();
+      for (const m of members) {
+        const owner = new PublicKey(m.user);
+        for (let d = 0; d < group.totalDays; d++) owners.set(checkinPda(memberPda(groupKey, owner), d).toBase58(), { owner, day: d });
+      }
+      const closeFlags = await Promise.all(
+        flags
+          .filter((f) => owners.has(f.account.checkin.toBase58()))
+          .slice(0, 8)
+          .map((f) => {
+            const { owner, day } = owners.get(f.account.checkin.toBase58())!;
+            return program.methods.closeFlag(owner, day).accountsPartial({ flagger: publicKey, group: groupKey, flag: f.publicKey }).instruction();
+          })
+      );
       setNextPending({ kind: "tx", label: "Get my deposit back", returnPath: location.pathname });
       await program.methods
         .closeMember()
         .accountsPartial({ user: publicKey, group: groupKey, member })
         .remainingAccounts(checkins.map((pubkey) => ({ pubkey, isSigner: false, isWritable: true })))
+        .postInstructions(closeFlags)
         .rpc();
       setDone(true);
     } catch (e) {
@@ -307,7 +324,7 @@ function DepositPanel({ group }: { group: GroupView }) {
       <button type="button" onClick={close} disabled={busy} className="min-h-11 self-start rounded-xl border border-accent px-4 text-sm font-semibold text-accent disabled:opacity-60">
         {busy ? t("Waiting for wallet approval…") : t("Get my deposit back")}
       </button>
-      <p className="text-xs text-muted">{t("Closes your member and check-in records and returns their rent.")}</p>
+      <p className="text-xs text-muted">{t("Closes your member, check-in and flag records and returns their rent.")}</p>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
@@ -362,7 +379,7 @@ function CreatorPanel({ group, upcoming, closable, onDone }: { group: GroupView;
   );
 }
 
-function ClaimPanel({ group, member }: { group: GroupView; member: MemberView }) {
+function ClaimPanel({ group, member, members }: { group: GroupView; member: MemberView; members: MemberView[] }) {
   const program = useKeptProgram();
   const { publicKey } = useWallet();
   const [busy, setBusy] = useState(false);
@@ -381,7 +398,7 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
             </a>
           )}
         </div>
-        <DepositPanel group={group} />
+        <DepositPanel group={group} members={members} />
       </div>
     );
   }
@@ -389,7 +406,7 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
     return (
       <div className="card flex flex-col gap-3">
         <p className="text-muted">{t("You didn't reach the goal this time, so there's no payout for you.")}</p>
-        <DepositPanel group={group} />
+        <DepositPanel group={group} members={members} />
       </div>
     );
   }

@@ -544,6 +544,27 @@ describe("closing accounts", () => {
   });
 });
 
+describe("closing flags", () => {
+  it("returns a flag's rent after claims open, only for this group's check-ins", async () => {
+    const [a, b, c] = await newUsers(3);
+    const g = await createGroup({ dayLength: 6 });
+    await Promise.all([a, b, c].map((u) => join(g, u)));
+    await waitUntil(g.startTs);
+    await checkin(g, a, 0);
+    await flag(g, b, a);
+    const flagKey = pda(Buffer.from("flag"), checkinPda(g, a, 0).toBuffer(), b.kp.publicKey.toBuffer());
+    const closeFlag = (owner: User, day = 0) =>
+      program.methods.closeFlag(owner.kp.publicKey, day)
+        .accountsPartial({ flagger: b.kp.publicKey, group: g.key, flag: flagKey })
+        .signers([b.kp]).rpc();
+    await expectError(closeFlag(a), /ClaimNotOpen/);
+    await waitUntil(claimOpens(g));
+    await expectError(closeFlag(c), /NotAMember/);
+    await closeFlag(a);
+    assert.isNull(await connection.getAccountInfo(flagKey, COMMITMENT));
+  });
+});
+
 describe("large groups", () => {
   it("disputes on the fifth flag without a majority", async () => {
     const [owner, ...voters] = await newUsers(11);

@@ -303,6 +303,21 @@ pub mod kept {
         Ok(())
     }
 
+    /// After claims open, a flagger closes their flag and gets the rent back. By then every
+    /// flag window is over, so closing a flag cannot allow a second flag. `owner` and `day`
+    /// identify the flagged check-in, which must belong to this group (it may be closed).
+    pub fn close_flag(ctx: Context<CloseFlag>, owner: Pubkey, day: u32) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let g = &ctx.accounts.group;
+        let end = end_ts(g.start_ts, g.day_length, g.total_days)?;
+        require!(now >= decision_deadline(end, g.day_length)?, KeptError::ClaimNotOpen);
+        let group_key = g.key();
+        let (member, _) = Pubkey::find_program_address(&[b"member", group_key.as_ref(), owner.as_ref()], ctx.program_id);
+        let (checkin, _) = Pubkey::find_program_address(&[b"checkin", member.as_ref(), &day.to_le_bytes()], ctx.program_id);
+        require_keys_eq!(ctx.accounts.flag.checkin, checkin, KeptError::NotAMember);
+        Ok(())
+    }
+
     /// The creator closes the group once the vault is empty and every member account is
     /// closed (or straight after cancelling a group nobody joined).
     pub fn close_group(ctx: Context<CloseGroup>) -> Result<()> {
@@ -550,6 +565,15 @@ pub struct CloseMember<'info> {
         has_one = user @ KeptError::NotAMember
     )]
     pub member: Account<'info, Member>,
+}
+
+#[derive(Accounts)]
+pub struct CloseFlag<'info> {
+    #[account(mut)]
+    pub flagger: Signer<'info>,
+    pub group: Account<'info, Group>,
+    #[account(mut, close = flagger, has_one = flagger)]
+    pub flag: Account<'info, Flag>,
 }
 
 #[derive(Accounts)]
