@@ -96,7 +96,7 @@ Before a demo: run `npm run seed -- --live-only`, check that Phantom is in Testn
 - The MVP has one trusted moderator. The program stops that wallet from joining, but not the same person using another wallet. Production would use independent reviewers.
 - The in-app camera is a UI restriction only, and the API cannot prove a photo is live. The per-member pose, session and attempt limit make cheating harder, but do not rule out pre-taken, edited or generated images.
 - If the verifier (or the Gemini API) is down, members can miss days through no fault of their own. The MVP uses a single attestor.
-- Members get their account rent back with **Get my deposit back** after claiming; the creator can close the group once everyone has. Flag accounts keep their small rent.
+- Members get their account rent back with **Get my deposit back** after claiming; the creator can close the group once everyone has. Flag records are closed in the same step.
 - Colluding or multi-wallet members can force a review but not a rejection. In large groups, 5 wallets are enough to force one. If the moderator is absent, bad photos stay valid. The 2-vote minimum disables flagging in groups of 2.
 - The public devnet RPC is rate-limited (HTTP 429). Set a dedicated RPC URL for heavier use. The dial.to Blink preview is currently paused, so the app copies a `solana-action:` URL instead.
 - Devnet only; entries are devnet SOL, which has no value.

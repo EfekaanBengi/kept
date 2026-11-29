@@ -90,6 +90,7 @@ Day index: `day = (now - start_ts) / day_length`. End: `end_ts = start_ts + tota
 **Lifecycle extras:**
 - `cancel_group` (creator, before the start): marks the group cancelled (`required_checkins = 0`) and moves it to "already ended" so every member can claim their entry back at once.
 - `close_member` (after claims open; the member has claimed or has nothing to claim): closes the member account and the member's check-ins passed as remaining accounts; rent goes back to the member; `member_count` drops by one.
+- `close_flag(owner, day)` (flagger, after claims open): closes the flag if it points at this group's check-in of `owner` on `day`; rent goes back to the flagger.
 - `close_group` (creator): only when `member_count == 0` and the vault is empty; rent goes back to the creator.
 
 ### Required tests
@@ -233,5 +234,4 @@ Mobile-first: design for a 360 px wide phone first, then widen for desktop. No h
 - The in-app camera is a UI restriction only; the API cannot prove a photo is live. The per-member pose, signed-in session and attempt limit make cheating harder but do not rule out pre-taken, edited or generated images.
 - If the verifier is down, members can miss days through no fault of their own; jokers only partly cover this.
 - MVP uses a single attestor; production would use several independent verifiers.
-- Flag accounts are not closed, so flaggers keep a small amount of rent locked.
 - Colluding or multi-wallet members can force a review but not a rejection; in large groups 5 wallets are enough for that, which can add to the moderator's workload. If the moderator is absent, bad photos stay valid. The 2-vote minimum disables flagging in groups of 2.
