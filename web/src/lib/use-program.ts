@@ -31,12 +31,18 @@ export async function sha256(text: string): Promise<number[]> {
   return [...new Uint8Array(digest)];
 }
 
+export const checkinPda = (member: PublicKey, day: number) => {
+  const d = Buffer.alloc(4);
+  d.writeUInt32LE(day);
+  return pda(Buffer.from("checkin"), member.toBuffer(), d);
+};
+
 export const hexToBytes = (hex: string) => hex.match(/../g)!.map((b) => parseInt(b, 16));
 
-/** Invite codes are shared, so keep them easy to read and type. */
+/** Invite codes are shared, so keep them easy to read and type (12 chars, ~59 bits). */
 export function newInviteCode(): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
   return [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
 }
 

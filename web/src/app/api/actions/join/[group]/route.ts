@@ -4,6 +4,7 @@ import { actionError, actionJson, preflight } from "@/lib/actions";
 import { chain, groupDetail, trusted } from "@/lib/chain";
 import { chainNow, memberAddress } from "@/lib/checkin-tx";
 import { sol } from "@/lib/format";
+import { inviteKeypair } from "@/lib/invite";
 import { parseWallet } from "@/lib/http";
 import { PROGRAM_ID } from "@/lib/program";
 
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/actions/
                 type: "transaction",
                 label,
                 href: `${base}?code={code}`,
-                parameters: [{ name: "code", label: "Davet kodu", required: true }],
+                parameters: [{ name: "code", label: "Invite code", required: true }],
               }],
       },
     });
@@ -82,14 +83,15 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/actions
     }
 
     const vault = PublicKey.findProgramAddressSync([Buffer.from("vault"), group.toBuffer()], PROGRAM_ID)[0];
+    // Private groups: the invite keypair derived from the code co-signs; the code stays off-chain.
+    const invite = g.isPublic ? null : await inviteKeypair(code!);
     const join = await program.methods
-      .joinGroup(g.isPublic ? null : code)
-      .accountsPartial({ user, group, member: memberAddress(group, user), vault })
+      .joinGroup()
+      .accountsPartial({ user, group, member: memberAddress(group, user), vault, invite: invite ? invite.publicKey : null })
       .instruction();
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
-    const tx = new Transaction({ feePayer: user, blockhash, lastValidBlockHeight }).add(
-      join
-    );
+    const tx = new Transaction({ feePayer: user, blockhash, lastValidBlockHeight }).add(join);
+    if (invite) tx.partialSign(invite);
     return actionJson({
       type: "transaction",
       transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),

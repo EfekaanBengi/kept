@@ -86,7 +86,8 @@ type GroupOpts = {
   required?: number;
   maxMembers?: number;
   entry?: number;
-  inviteCode?: string;
+  /** Private group: the invite keypair whose public key goes on-chain. */
+  invite?: Keypair;
 };
 
 type Group = {
@@ -104,8 +105,8 @@ async function createGroup(o: GroupOpts): Promise<Group> {
   const vault = pda(Buffer.from("vault"), key.toBuffer());
   const startTs = (await chainNow()) + (o.startIn ?? 10);
   const totalDays = o.totalDays ?? 1;
-  const inviteHash = o.inviteCode
-    ? [...createHash("sha256").update(o.inviteCode).digest()]
+  const inviteHash = o.invite
+    ? [...o.invite.publicKey.toBytes()]
     : new Array(32).fill(0);
   await program.methods
     .createGroup(
@@ -116,7 +117,7 @@ async function createGroup(o: GroupOpts): Promise<Group> {
       totalDays,
       o.required ?? 1,
       o.maxMembers ?? 10,
-      !o.inviteCode,
+      !o.invite,
       inviteHash,
       attestor.publicKey,
       moderator.publicKey,
@@ -132,16 +133,17 @@ const memberPda = (g: Group, u: User) =>
 const checkinPda = (g: Group, u: User, day: number) =>
   pda(Buffer.from("checkin"), memberPda(g, u).toBuffer(), u32le(day));
 
-const join = (g: Group, u: User, code: string | null = null) =>
+const join = (g: Group, u: User, invite: Keypair | null = null) =>
   program.methods
-    .joinGroup(code)
+    .joinGroup()
     .accountsPartial({
       user: u.kp.publicKey,
       group: g.key,
       member: memberPda(g, u),
       vault: g.vault,
+      invite: invite ? invite.publicKey : null,
     })
-    .signers([u.kp])
+    .signers(invite ? [u.kp, invite] : [u.kp])
     .rpc();
 
 const checkinBuilder = (g: Group, u: User, day: number, signer: PublicKey) =>
@@ -319,13 +321,17 @@ describe("refund when nobody completes", () => {
 });
 
 describe("joining", () => {
-  it("checks the invite code of a private group", async () => {
+  it("needs the invite keypair's signature to join a private group", async () => {
     const [u] = await newUsers(1);
-    const g = await createGroup({ dayLength: 5, startIn: 30, inviteCode: "kept-friends" });
+    const invite = Keypair.generate();
+    const g = await createGroup({ dayLength: 5, startIn: 30, invite });
     await expectError(join(g, u), /InvalidInviteCode/);
-    await expectError(join(g, u, "wrong"), /InvalidInviteCode/);
-    await join(g, u, "kept-friends");
+    await expectError(join(g, u, Keypair.generate()), /InvalidInviteCode/);
+    const sig = await join(g, u, invite);
     assert.equal((await groupState(g)).memberCount, 1);
+    // Only the invite's public key and a signature are on-chain, never the secret.
+    const tx = await connection.getTransaction(sig, { commitment: COMMITMENT, maxSupportedTransactionVersion: 0 });
+    assert.notInclude(JSON.stringify(tx), Buffer.from(invite.secretKey).toString("base64"));
   });
 
   it("refuses the moderator", async () => {
@@ -451,6 +457,90 @@ describe("SOL rounding", () => {
 
   it("rejects an entry below the vault's rent-exempt minimum", async () => {
     await expectError(createGroup({ dayLength: 5, entry: 1_000 }), /InvalidParams/);
+  });
+});
+
+const cancel = (g: Group, signer: Keypair = payer) =>
+  program.methods.cancelGroup().accountsPartial({ creator: signer.publicKey, group: g.key }).signers(signer === payer ? [] : [signer]).rpc();
+
+const closeMember = (g: Group, u: User, checkinDays: number[] = []) =>
+  program.methods
+    .closeMember()
+    .accountsPartial({ user: u.kp.publicKey, group: g.key, member: memberPda(g, u) })
+    .remainingAccounts(checkinDays.map((d) => ({ pubkey: checkinPda(g, u, d), isSigner: false, isWritable: true })))
+    .signers([u.kp])
+    .rpc();
+
+const closeGroup = (g: Group) =>
+  program.methods.closeGroup().accountsPartial({ creator: payer.publicKey, group: g.key, vault: g.vault }).rpc();
+
+describe("cancel before the start", () => {
+  it("lets only the creator cancel, then refunds every entry", async () => {
+    const users = await newUsers(2);
+    const g = await createGroup({ dayLength: 5, startIn: 40 });
+    await Promise.all(users.map((u) => join(g, u)));
+    await expectError(cancel(g, users[0].kp), /has_one|ConstraintHasOne|2001/);
+    await cancel(g);
+    assert.equal((await groupState(g)).requiredCheckins, 0);
+    await expectError(join(g, (await newUsers(1))[0]), /GroupAlreadyStarted/);
+    await expectError(checkin(g, users[0], 0), /ChallengeEnded/);
+    for (const u of users) assert.equal(await claimReceived(g, u), ENTRY);
+    assert.equal(await balance(g.vault), 0);
+  });
+
+  it("refuses to cancel after the start", async () => {
+    const g = await createGroup({ dayLength: 5, startIn: 3 });
+    await waitUntil(g.startTs);
+    await expectError(cancel(g), /GroupAlreadyStarted/);
+  });
+});
+
+describe("closing accounts", () => {
+  it("returns rent to members and the creator once everything is settled", async () => {
+    const [a, b] = await newUsers(2);
+    const g = await createGroup({ dayLength: 4 });
+    await Promise.all([a, b].map((u) => join(g, u)));
+    await waitUntil(g.startTs);
+    await checkin(g, a, 0);
+    await waitUntil(claimOpens(g));
+
+    // a won: must claim before closing. b lost: can close straight away.
+    await expectError(closeMember(g, a, [0]), /ClaimFirst/);
+    await expectError(closeGroup(g), /MembersRemain/);
+    await claim(g, a);
+    const before = await balance(a.kp.publicKey);
+    await closeMember(g, a, [0]);
+    assert.isAbove(await balance(a.kp.publicKey), before);
+    assert.isNull(await connection.getAccountInfo(memberPda(g, a), COMMITMENT));
+    assert.isNull(await connection.getAccountInfo(checkinPda(g, a, 0), COMMITMENT));
+    await closeMember(g, b);
+    assert.equal((await groupState(g)).memberCount, 0);
+
+    await closeGroup(g);
+    assert.isNull(await connection.getAccountInfo(g.key, COMMITMENT));
+  });
+
+  it("refuses to close another member's check-in", async () => {
+    const [a, b] = await newUsers(2);
+    const g = await createGroup({ dayLength: 4 });
+    await Promise.all([a, b].map((u) => join(g, u)));
+    await waitUntil(g.startTs);
+    await checkin(g, a, 0);
+    await waitUntil(claimOpens(g));
+    // b has nothing to claim (a completed), but may not close a's check-in.
+    await expectError(
+      program.methods.closeMember().accountsPartial({ user: b.kp.publicKey, group: g.key, member: memberPda(g, b) })
+        .remainingAccounts([{ pubkey: checkinPda(g, a, 0), isSigner: false, isWritable: true }])
+        .signers([b.kp]).rpc(),
+      /NotAMember/
+    );
+  });
+
+  it("keeps member accounts open before claims open", async () => {
+    const [a] = await newUsers(1);
+    const g = await createGroup({ dayLength: 5, startIn: 30 });
+    await join(g, a);
+    await expectError(closeMember(g, a), /ClaimNotOpen/);
   });
 });
 

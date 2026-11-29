@@ -14,6 +14,37 @@ export type Kept = {
   },
   "instructions": [
     {
+      "name": "cancelGroup",
+      "docs": [
+        "Creator cancels before the start. Every member can then claim their entry back",
+        "right away. Marked by required_checkins = 0; the group is made \"already ended\"."
+      ],
+      "discriminator": [
+        219,
+        172,
+        216,
+        128,
+        155,
+        75,
+        12,
+        110
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "signer": true,
+          "relations": [
+            "group"
+          ]
+        },
+        {
+          "name": "group",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "claim",
       "discriminator": [
         62,
@@ -92,6 +123,122 @@ export type Kept = {
         {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "closeGroup",
+      "docs": [
+        "The creator closes the group once the vault is empty and every member account is",
+        "closed (or straight after cancelling a group nobody joined)."
+      ],
+      "discriminator": [
+        40,
+        187,
+        201,
+        187,
+        18,
+        194,
+        122,
+        232
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "group"
+          ]
+        },
+        {
+          "name": "group",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "closeMember",
+      "docs": [
+        "After claims open, a member who has claimed (or who has nothing to claim) closes",
+        "their member account and their check-ins (passed as remaining accounts) and gets",
+        "the rent back."
+      ],
+      "discriminator": [
+        221,
+        98,
+        181,
+        59,
+        120,
+        117,
+        20,
+        22
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "member"
+          ]
+        },
+        {
+          "name": "group",
+          "writable": true,
+          "relations": [
+            "member"
+          ]
+        },
+        {
+          "name": "member",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -398,18 +545,19 @@ export type Kept = {
           }
         },
         {
+          "name": "invite",
+          "docs": [
+            "Private groups only: the invite keypair from the link signs the join."
+          ],
+          "signer": true,
+          "optional": true
+        },
+        {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": [
-        {
-          "name": "inviteCode",
-          "type": {
-            "option": "string"
-          }
-        }
-      ]
+      "args": []
     },
     {
       "name": "resolveDispute",
@@ -747,6 +895,26 @@ export type Kept = {
       "code": 6020,
       "name": "decisionWindowClosed",
       "msg": "Decision window is closed"
+    },
+    {
+      "code": 6021,
+      "name": "alreadyCancelled",
+      "msg": "Group is already cancelled"
+    },
+    {
+      "code": 6022,
+      "name": "claimFirst",
+      "msg": "Claim your payout before closing"
+    },
+    {
+      "code": 6023,
+      "name": "membersRemain",
+      "msg": "Members still have open accounts"
+    },
+    {
+      "code": 6024,
+      "name": "vaultNotEmpty",
+      "msg": "Vault is not empty"
     }
   ],
   "types": [
