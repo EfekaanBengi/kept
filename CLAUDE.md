@@ -51,7 +51,7 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 
 ## Web/API rules
 - Camera: `getUserMedia` + canvas only. Never use `<input type="file">` (it opens the gallery).
-- The code decides approval, not the model: `finger_count == code && hand_position == code position && shows_task && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`.
+- The code decides approval, not the model: `gesture == code gesture && shows_task && !is_screen_photo && !is_printed_or_stock && confidence >= 0.7`. The daily code is a hand gesture (thumbs-up, peace sign, open palm, index up, fist), so no face or body is needed.
 - Daily code: per member, derived from HMAC_SHA256(SERVER_SECRET, `group:day:user`) (SPEC §4). The secret never reaches the client.
 - Sign-in is a wallet-signed nonce that sets a session cookie; take the user from the session, never from the request. `/api/checkin` limits attempts (SPEC §4).
 - Entries are native SOL in a system-owned vault PDA `["vault", group]`; `group.mint` is `Pubkey::default()` (kept for layout). Accept only groups whose attestor and moderator match the server config and whose mint is the default key.

@@ -159,12 +159,12 @@ export async function openDisputes(locale: Locale = "en"): Promise<ReviewItem[]>
     let advice = (row?.ai_review as DisputeAdvice | null) ?? null;
     if (!advice && row?.photo_path) {
       const task = await groupTask(groupAddress, g.metadataHash);
-      advice = await adviceFor(row.id, row.photo_path, code.fingerCount, code.handPosition, (reasons ?? []).map((r) => r.reason), task);
+      advice = await adviceFor(row.id, row.photo_path, code.gesture, (reasons ?? []).map((r) => r.reason), task);
     }
     items.push({
       checkin: c.publicKey.toBase58(),
       group: groupAddress,
-      groupTitle: titles.get(groupAddress) ?? "Grup",
+      groupTitle: titles.get(groupAddress) ?? "Group",
       ownerMember: c.account.member.toBase58(),
       user,
       nickname: null,
@@ -185,15 +185,14 @@ export async function openDisputes(locale: Locale = "en"): Promise<ReviewItem[]>
 async function adviceFor(
   rowId: number,
   path: string,
-  fingerCount: number,
-  position: Parameters<typeof adviseDispute>[2],
+  gesture: Parameters<typeof adviseDispute>[1],
   reasons: string[],
-  task: Parameters<typeof adviseDispute>[4]
+  task: Parameters<typeof adviseDispute>[3]
 ): Promise<DisputeAdvice | null> {
   try {
     const { data } = await supabase().storage.from("checkins").download(path);
     if (!data) return null;
-    const advice = await adviseDispute(Buffer.from(await data.arrayBuffer()), fingerCount, position, reasons, task);
+    const advice = await adviseDispute(Buffer.from(await data.arrayBuffer()), gesture, reasons, task);
     await supabase().from("checkins").update({ ai_review: advice }).eq("id", rowId);
     return advice;
   } catch (e) {

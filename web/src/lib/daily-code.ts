@@ -2,33 +2,32 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { t, type Locale } from "./i18n";
 
-export const HAND_POSITIONS = ["above_head", "beside_face", "chest"] as const;
-export type HandPosition = (typeof HAND_POSITIONS)[number];
+/** Hand gestures used as the daily code. None of them needs the face or body in the photo. */
+export const GESTURES = ["thumbs_up", "peace_sign", "open_palm", "index_up", "fist"] as const;
+export type Gesture = (typeof GESTURES)[number];
 
-const POSITION_TEXT: Record<HandPosition, string> = {
-  above_head: "Hold your hand above your head",
-  beside_face: "Hold your hand beside your face",
-  chest: "Hold your hand at chest height",
+/** UI label (an English `t()` key). */
+export const GESTURE_LABEL: Record<Gesture, string> = {
+  thumbs_up: "a thumbs-up 👍",
+  peace_sign: "a peace sign ✌️",
+  open_palm: "an open palm ✋",
+  index_up: "one finger pointing up ☝️",
+  fist: "a closed fist ✊",
 };
 
-export type DailyCode = { fingerCount: number; handPosition: HandPosition; instruction: string };
+export type DailyCode = { gesture: Gesture; instruction: string };
 
 /**
- * Per-member pose for one day (SPEC §4): HMAC_SHA256(SERVER_SECRET, group:day:user).
- * Different for every member, so one member's photo does not fit another's code.
+ * Per-member gesture for one day (SPEC §4): HMAC_SHA256(SERVER_SECRET, group:day:user).
+ * Different for every member and day, so an old or borrowed photo does not fit.
  */
 export function dailyCode(group: string, day: number, user: string, locale: Locale = "en"): DailyCode {
   const secret = process.env.SERVER_SECRET;
   if (!secret || secret.length < 32) throw new Error("SERVER_SECRET must be at least 32 characters");
   const h = createHmac("sha256", secret).update(`${group}:${day}:${user}`).digest();
-  const fingerCount = (h[0] % 5) + 1;
-  const handPosition = HAND_POSITIONS[h[1] % 3];
+  const gesture = GESTURES[h[0] % GESTURES.length];
   return {
-    fingerCount,
-    handPosition,
-    instruction: t(fingerCount === 1 ? "{position} and show 1 finger" : "{position} and show {n} fingers", {
-      position: t(POSITION_TEXT[handPosition], undefined, locale),
-      n: fingerCount,
-    }, locale),
+    gesture,
+    instruction: t("Show {gesture} next to your task", { gesture: t(GESTURE_LABEL[gesture], undefined, locale) }, locale),
   };
 }

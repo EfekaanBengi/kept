@@ -18,8 +18,7 @@ type Code = {
   dayEndsAt: number;
   checkedInToday: boolean;
   task: string;
-  fingerCount: number;
-  handPosition: string;
+  gesture: string;
   instruction: string;
 };
 type Result = { approved: boolean; reason: string; transaction?: string; day?: number };
