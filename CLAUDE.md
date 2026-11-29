@@ -40,7 +40,8 @@ Hackathon project. Fixed-entry groups, one photo check-in per day, members who f
 
 ## Program invariants (do not break)
 - Day index: `day = (now - start_ts) / day_length`. End: `start_ts + total_days * day_length`.
-- Join only while `now < start_ts`. Check-in only for the current day and `day < total_days`.
+- Join only while `now < start_ts`. Check-in only for the current day and `day < total_days`. Private groups: the invite keypair (seed sha256("kept-invite:" + code)) signs the join; its public key is `invite_hash`.
+- `cancel_group` only before the start, by the creator; cancelled = `required_checkins == 0`. `close_member` only after claims open and after the member's claim (if any); `close_group` only with no members and an empty vault.
 - `submit_checkin` requires signatures from both `user` and `group.attestor`.
 - When `checkin_count` reaches `required_checkins`: `completed = true`, `completed_count += 1`.
 - Flag: a check-in becomes disputed only if `flag_count >= 2` and either a majority excluding the owner agrees (`flag_count * 2 > member_count - 1`) or `flag_count >= 5`. Counters change only when `group.moderator` rejects it before `submitted_ts + 2 * day_length`; no ruling means valid. The moderator cannot join.

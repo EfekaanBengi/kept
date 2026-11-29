@@ -23,7 +23,7 @@ export function GroupCard({ group }: { group: GroupView }) {
             p === "upcoming" && full ? "bg-line text-muted" : "bg-accent-soft text-accent"
           }`}
         >
-          {p === "upcoming" && full ? t("Full") : t(PHASE_LABEL[p])}
+          {group.requiredCheckins === 0 ? t("Cancelled") : p === "upcoming" && full ? t("Full") : t(PHASE_LABEL[p])}
         </span>
       </div>
       <dl className="grid grid-cols-3 gap-2 text-sm">

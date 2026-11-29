@@ -34,7 +34,7 @@ Group   PDA ["group", creator, group_id u64 LE]
   total_days, required_checkins, max_members, member_count, completed_count: u16
   total_deposited: u64
   is_public: bool
-  invite_hash: [u8; 32]          // sha256(invite_code) for private groups, zeroed for public
+  invite_hash: [u8; 32]          // private groups: public key of the invite keypair (seed = sha256("kept-invite:" + code)); zeroed for public
   metadata_hash: [u8; 32]        // hash of the task description stored in Supabase
   bump: u8
 
@@ -68,7 +68,7 @@ Day index: `day = (now - start_ts) / day_length`. End: `end_ts = start_ts + tota
    - Checks: `entry_amount > 0`, `start_ts > now`, `day_length > 0`, `total_days > 0`, `1 <= required_checkins <= total_days`, `max_members >= 2`.
 2. `join_group(invite_code: Option<String>)`
    - Only while `now < start_ts`; `member_count < max_members`; the moderator cannot join.
-   - Private group: `sha256(invite_code) == invite_hash`. (MVP limitation: the code is visible in the transaction. Production: creator-signed invites.)
+   - Private group: the invite keypair derived from the link's code must sign the join and its public key must equal `invite_hash`. Only a public key and a signature are on-chain; the code never is.
    - Transfers `entry_amount` from the user to the vault, creates Member, bumps `member_count` and `total_deposited`.
 3. `submit_checkin(day: u32, photo_hash: [u8; 32])`
    - Signers: `user` and `attestor` (`attestor == group.attestor`). The backend builds the tx and partially signs as attestor; the user signs in the wallet and sends.
@@ -85,7 +85,12 @@ Day index: `day = (now - start_ts) / day_length`. End: `end_ts = start_ts + tota
    - Transfer from vault signed by the group PDA; set `claimed = true`.
 
 ### Errors
-`InvalidParams`, `GroupAlreadyStarted`, `GroupNotStarted`, `GroupFull`, `InvalidInviteCode`, `WrongDay`, `ChallengeEnded`, `InvalidAttestor`, `NotAMember`, `CannotFlagOwnCheckin`, `FlagWindowClosed`, `InvalidModerator`, `ModeratorCannotJoin`, `AlreadyDisputed`, `NotDisputed`, `AlreadyResolved`, `DecisionWindowClosed`, `ClaimNotOpen`, `NotEligible`, `AlreadyClaimed`, `MathOverflow`.
+`InvalidParams`, `GroupAlreadyStarted`, `GroupNotStarted`, `GroupFull`, `InvalidInviteCode`, `WrongDay`, `ChallengeEnded`, `InvalidAttestor`, `NotAMember`, `CannotFlagOwnCheckin`, `FlagWindowClosed`, `InvalidModerator`, `ModeratorCannotJoin`, `AlreadyDisputed`, `NotDisputed`, `AlreadyResolved`, `DecisionWindowClosed`, `ClaimNotOpen`, `NotEligible`, `AlreadyClaimed`, `MathOverflow`, `AlreadyCancelled`, `ClaimFirst`, `MembersRemain`, `VaultNotEmpty`.
+
+**Lifecycle extras:**
+- `cancel_group` (creator, before the start): marks the group cancelled (`required_checkins = 0`) and moves it to "already ended" so every member can claim their entry back at once.
+- `close_member` (after claims open; the member has claimed or has nothing to claim): closes the member account and the member's check-ins passed as remaining accounts; rent goes back to the member; `member_count` drops by one.
+- `close_group` (creator): only when `member_count == 0` and the vault is empty; rent goes back to the creator.
 
 ### Required tests
 Run on the local validator with a short `day_length` and real waits to move between days.
@@ -228,5 +233,5 @@ Mobile-first: design for a 360 px wide phone first, then widen for desktop. No h
 - The in-app camera is a UI restriction only; the API cannot prove a photo is live. The per-member pose, signed-in session and attempt limit make cheating harder but do not rule out pre-taken, edited or generated images.
 - If the verifier is down, members can miss days through no fault of their own; jokers only partly cover this.
 - MVP uses a single attestor; production would use several independent verifiers.
-- Private invite codes are visible on-chain in the MVP.
+- Flag accounts are not closed, so flaggers keep a small amount of rent locked.
 - Colluding or multi-wallet members can force a review but not a rejection; in large groups 5 wallets are enough for that, which can add to the moderator's workload. If the moderator is absent, bad photos stay valid. The 2-vote minimum disables flagging in groups of 2.

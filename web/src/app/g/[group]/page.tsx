@@ -1,9 +1,9 @@
 "use client";
 
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { shortAddress, useAuth } from "@/components/auth";
 import { FaucetButton } from "@/components/faucet-button";
@@ -13,7 +13,8 @@ import { countdown, currentDay, dateTime, duration, phase, PHASE_LABEL, sol } fr
 import type { GroupView, MemberView } from "@/lib/types";
 import { txError, useApi } from "@/lib/use-api";
 import { useNow } from "@/lib/use-now";
-import { loadInvite, memberPda, MODERATOR, useKeptProgram, vaultPda } from "@/lib/use-program";
+import { inviteKeypair } from "@/lib/invite";
+import { checkinPda, loadInvite, memberPda, MODERATOR, useKeptProgram, vaultPda } from "@/lib/use-program";
 import { useBalances } from "@/lib/use-token-balance";
 import { t } from "@/lib/i18n";
 
@@ -29,6 +30,8 @@ export default function GroupPage() {
 
   const { group, members } = data;
   const p = now ? phase(group, now) : "upcoming";
+  // cancel_group marks a group with required_checkins = 0.
+  const cancelled = group.requiredCheckins === 0;
   const end = group.startTs + group.totalDays * group.dayLength;
   const day = now ? currentDay(group, now) : 0;
 
@@ -36,7 +39,7 @@ export default function GroupPage() {
     <section className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <span className="self-start rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
-          {t(PHASE_LABEL[p])}{p === "active" && ` · ${t("Day {n}", { n: day + 1 })}`}
+          {cancelled ? t("Cancelled") : t(PHASE_LABEL[p])}{p === "active" && ` · ${t("Day {n}", { n: day + 1 })}`}
           {p === "upcoming" && group.memberCount >= group.maxMembers && ` · ${t("Full")}`}
         </span>
         <h1 className="text-2xl font-bold">{group.title}</h1>
@@ -61,9 +64,14 @@ export default function GroupPage() {
         <p className="text-muted">{t("Payouts open {d} after the end (time for disputes and the moderator).", { d: duration(2 * group.dayLength) })}</p>
       </div>
 
-      {(p === "reviewing" || p === "claimable") && <ResultsCard group={group} members={members} />}
+      {cancelled ? (
+        <div className="card text-sm">{t("The creator cancelled this group. Every member can take their entry back.")}</div>
+      ) : (
+        (p === "reviewing" || p === "claimable") && <ResultsCard group={group} members={members} />
+      )}
       <JoinPanel group={group} members={members} open={p === "upcoming"} onJoined={reload} />
       <InvitePanel group={group} />
+      <CreatorPanel group={group} upcoming={p === "upcoming"} closable={p === "claimable" && group.memberCount === 0} onDone={reload} />
 
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t("Members")}</h2>
@@ -140,15 +148,18 @@ function JoinPanel({ group, members, open, onJoined }: {
     setError(null);
     try {
       const groupKey = new PublicKey(group.address);
+      const invite = group.isPublic ? null : await inviteKeypair(code);
       setNextPending({ kind: "tx", label: "Join", returnPath: location.pathname });
       await program.methods
-        .joinGroup(group.isPublic ? null : code.trim())
+        .joinGroup()
         .accountsPartial({
           user: publicKey,
           group: groupKey,
           member: memberPda(groupKey, publicKey),
           vault: vaultPda(groupKey),
+          invite: invite ? invite.publicKey : null,
         })
+        .signers(invite ? [invite] : [])
         .rpc();
       reloadBalances();
       onJoined();
@@ -256,6 +267,101 @@ function ResultsCard({ group, members }: { group: GroupView; members: MemberView
   );
 }
 
+/** Closes the member's records (member + check-ins) and returns their rent. */
+function DepositPanel({ group }: { group: GroupView }) {
+  const program = useKeptProgram();
+  const { connection } = useConnection();
+  const { publicKey } = useWallet();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (done) return <p className="text-sm font-medium text-accent">{t("Deposit returned ✓")}</p>;
+
+  async function close() {
+    if (!program || !publicKey) return setError(t("Connect your wallet"));
+    setBusy(true);
+    setError(null);
+    try {
+      const groupKey = new PublicKey(group.address);
+      const member = memberPda(groupKey, publicKey);
+      const days = Array.from({ length: group.totalDays }, (_, d) => checkinPda(member, d));
+      const infos = await connection.getMultipleAccountsInfo(days, "confirmed");
+      // A transaction fits about 25 extra accounts; longer groups leave the rest open.
+      const checkins = days.filter((_, i) => infos[i]).slice(0, 25);
+      setNextPending({ kind: "tx", label: "Get my deposit back", returnPath: location.pathname });
+      await program.methods
+        .closeMember()
+        .accountsPartial({ user: publicKey, group: groupKey, member })
+        .remainingAccounts(checkins.map((pubkey) => ({ pubkey, isSigner: false, isWritable: true })))
+        .rpc();
+      setDone(true);
+    } catch (e) {
+      setError(txError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button type="button" onClick={close} disabled={busy} className="min-h-11 self-start rounded-xl border border-accent px-4 text-sm font-semibold text-accent disabled:opacity-60">
+        {busy ? t("Waiting for wallet approval…") : t("Get my deposit back")}
+      </button>
+      <p className="text-xs text-muted">{t("Closes your member and check-in records and returns their rent.")}</p>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/** Creator: cancel before the start; close the group once everyone is settled. */
+function CreatorPanel({ group, upcoming, closable, onDone }: { group: GroupView; upcoming: boolean; closable: boolean; onDone: () => void }) {
+  const program = useKeptProgram();
+  const { publicKey } = useWallet();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!publicKey || publicKey.toBase58() !== group.creator) return null;
+  if (!(upcoming && group.requiredCheckins > 0) && !closable) return null;
+
+  async function run(kind: "cancel" | "close") {
+    if (!program || !publicKey) return;
+    if (kind === "cancel" && !window.confirm(t("Cancel this group? Everyone who joined gets their entry back."))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const groupKey = new PublicKey(group.address);
+      setNextPending({ kind: "tx", label: kind === "cancel" ? "Cancel group" : "Close group", returnPath: kind === "cancel" ? location.pathname : "/groups" });
+      if (kind === "cancel") {
+        await program.methods.cancelGroup().accountsPartial({ creator: publicKey, group: groupKey }).rpc();
+        onDone();
+      } else {
+        await program.methods.closeGroup().accountsPartial({ creator: publicKey, group: groupKey, vault: vaultPda(groupKey) }).rpc();
+        router.push("/groups");
+      }
+    } catch (e) {
+      setError(txError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card flex flex-col items-start gap-2">
+      <p className="font-medium">{t("Creator")}</p>
+      {upcoming && group.requiredCheckins > 0 ? (
+        <button type="button" onClick={() => run("cancel")} disabled={busy} className="min-h-11 rounded-xl border border-danger px-4 text-sm font-semibold text-danger disabled:opacity-60">
+          {busy ? t("Waiting for wallet approval…") : t("Cancel group")}
+        </button>
+      ) : (
+        <button type="button" onClick={() => run("close")} disabled={busy} className="min-h-11 rounded-xl border border-accent px-4 text-sm font-semibold text-accent disabled:opacity-60">
+          {busy ? t("Waiting for wallet approval…") : t("Close group · get the deposit back")}
+        </button>
+      )}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
+
 function ClaimPanel({ group, member }: { group: GroupView; member: MemberView }) {
   const program = useKeptProgram();
   const { publicKey } = useWallet();
@@ -266,17 +372,27 @@ function ClaimPanel({ group, member }: { group: GroupView; member: MemberView })
 
   if (member.claimed || signature) {
     return (
-      <div className="card flex flex-col gap-1 font-medium text-accent">
-        {t("You claimed your share ✓")}
-        {signature && (
-          <a className="text-sm underline" target="_blank" rel="noreferrer" href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`}>
-            {t("View the transaction on Solana Explorer")}
-          </a>
-        )}
+      <div className="card flex flex-col gap-3">
+        <div className="flex flex-col gap-1 font-medium text-accent">
+          {t("You claimed your share ✓")}
+          {signature && (
+            <a className="text-sm underline" target="_blank" rel="noreferrer" href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`}>
+              {t("View the transaction on Solana Explorer")}
+            </a>
+          )}
+        </div>
+        <DepositPanel group={group} />
       </div>
     );
   }
-  if (!eligible) return <div className="card text-muted">{t("You didn't reach the goal this time, so there's no payout for you.")}</div>;
+  if (!eligible) {
+    return (
+      <div className="card flex flex-col gap-3">
+        <p className="text-muted">{t("You didn't reach the goal this time, so there's no payout for you.")}</p>
+        <DepositPanel group={group} />
+      </div>
+    );
+  }
 
   async function claim() {
     if (!program || !publicKey) return setError(t("Connect your wallet"));

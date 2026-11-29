@@ -1,5 +1,4 @@
 use anchor_lang::prelude::*;
-use solana_sha256_hasher::hash;
 use anchor_lang::system_program;
 
 declare_id!("7VuSMEPNctqjXAtm9DsFoeJyGHXrs45BkvrxP9jvdtJK");
@@ -70,7 +69,7 @@ pub mod kept {
         Ok(())
     }
 
-    pub fn join_group(ctx: Context<JoinGroup>, invite_code: Option<String>) -> Result<()> {
+    pub fn join_group(ctx: Context<JoinGroup>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let g = &ctx.accounts.group;
         require!(now < g.start_ts, KeptError::GroupAlreadyStarted);
@@ -80,10 +79,12 @@ pub mod kept {
             g.moderator,
             KeptError::ModeratorCannotJoin
         );
+        // Private groups store the public key of an invite keypair. Joining needs its
+        // signature, so the secret in the invite link never appears on-chain.
         if !g.is_public {
-            let code = invite_code.ok_or(KeptError::InvalidInviteCode)?;
+            let invite = ctx.accounts.invite.as_ref().ok_or(KeptError::InvalidInviteCode)?;
             require!(
-                hash(code.as_bytes()).to_bytes() == g.invite_hash,
+                invite.key().to_bytes() == g.invite_hash,
                 KeptError::InvalidInviteCode
             );
         }
@@ -262,6 +263,53 @@ pub mod kept {
         ctx.accounts.member.claimed = true;
         Ok(())
     }
+
+    /// Creator cancels before the start. Every member can then claim their entry back
+    /// right away. Marked by required_checkins = 0; the group is made "already ended".
+    pub fn cancel_group(ctx: Context<CancelGroup>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let g = &mut ctx.accounts.group;
+        require!(now < g.start_ts, KeptError::GroupAlreadyStarted);
+        require!(g.required_checkins > 0, KeptError::AlreadyCancelled);
+        g.required_checkins = 0;
+        g.total_days = 1;
+        g.day_length = 1;
+        // end = now - 2, claims open at end + 2 * day_length = now.
+        g.start_ts = now.checked_sub(3).ok_or(KeptError::MathOverflow)?;
+        Ok(())
+    }
+
+    /// After claims open, a member who has claimed (or who has nothing to claim) closes
+    /// their member account and their check-ins (passed as remaining accounts) and gets
+    /// the rent back.
+    pub fn close_member<'info>(ctx: Context<'info, CloseMember<'info>>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let g = &ctx.accounts.group;
+        let end = end_ts(g.start_ts, g.day_length, g.total_days)?;
+        require!(now >= decision_deadline(end, g.day_length)?, KeptError::ClaimNotOpen);
+        let m = &ctx.accounts.member;
+        let owed = g.completed_count == 0 || m.completed;
+        require!(m.claimed || !owed, KeptError::ClaimFirst);
+
+        let member_key = m.key();
+        let user = ctx.accounts.user.to_account_info();
+        for info in ctx.remaining_accounts.iter() {
+            let checkin: Account<'info, Checkin> = Account::try_from(info)?;
+            require_keys_eq!(checkin.member, member_key, KeptError::NotAMember);
+            checkin.close(user.clone())?;
+        }
+        let g = &mut ctx.accounts.group;
+        g.member_count = g.member_count.checked_sub(1).ok_or(KeptError::MathOverflow)?;
+        Ok(())
+    }
+
+    /// The creator closes the group once the vault is empty and every member account is
+    /// closed (or straight after cancelling a group nobody joined).
+    pub fn close_group(ctx: Context<CloseGroup>) -> Result<()> {
+        require!(ctx.accounts.group.member_count == 0, KeptError::MembersRemain);
+        require!(ctx.accounts.vault.lamports() == 0, KeptError::VaultNotEmpty);
+        Ok(())
+    }
 }
 
 fn current_day(g: &Group, now: i64) -> Result<i64> {
@@ -376,6 +424,8 @@ pub struct JoinGroup<'info> {
     /// Holds the entries in SOL; only this program can sign for it (PDA).
     #[account(mut, seeds = [b"vault", group.key().as_ref()], bump)]
     pub vault: SystemAccount<'info>,
+    /// Private groups only: the invite keypair from the link signs the join.
+    pub invite: Option<Signer<'info>>,
     pub system_program: Program<'info, System>,
 }
 
@@ -478,6 +528,40 @@ pub struct Claim<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[derive(Accounts)]
+pub struct CancelGroup<'info> {
+    pub creator: Signer<'info>,
+    #[account(mut, has_one = creator)]
+    pub group: Account<'info, Group>,
+}
+
+#[derive(Accounts)]
+pub struct CloseMember<'info> {
+    #[account(mut)]
+    pub user: Signer<'info>,
+    #[account(mut)]
+    pub group: Account<'info, Group>,
+    #[account(
+        mut,
+        close = user,
+        seeds = [b"member", group.key().as_ref(), user.key().as_ref()],
+        bump = member.bump,
+        has_one = group,
+        has_one = user @ KeptError::NotAMember
+    )]
+    pub member: Account<'info, Member>,
+}
+
+#[derive(Accounts)]
+pub struct CloseGroup<'info> {
+    #[account(mut)]
+    pub creator: Signer<'info>,
+    #[account(mut, close = creator, has_one = creator)]
+    pub group: Account<'info, Group>,
+    #[account(seeds = [b"vault", group.key().as_ref()], bump)]
+    pub vault: SystemAccount<'info>,
+}
+
 // ---------- Errors ----------
 
 #[error_code]
@@ -524,4 +608,12 @@ pub enum KeptError {
     AlreadyResolved,
     #[msg("Decision window is closed")]
     DecisionWindowClosed,
+    #[msg("Group is already cancelled")]
+    AlreadyCancelled,
+    #[msg("Claim your payout before closing")]
+    ClaimFirst,
+    #[msg("Members still have open accounts")]
+    MembersRemain,
+    #[msg("Vault is not empty")]
+    VaultNotEmpty,
 }
