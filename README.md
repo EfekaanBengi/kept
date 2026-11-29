@@ -9,7 +9,7 @@ Group commitment pools on Solana. Everyone in a group pays the same entry fee in
 2. Open the site, connect, sign the sign-in message (it is not a transaction and costs nothing) and choose a nickname.
 3. Open **Profile → Get devnet SOL** if your wallet has less than 0.1 devnet SOL.
 4. Join a group on **Keşfet** or create one. Pick a category (study, reading, gym or other) and write the task.
-5. Once the group starts, tap **📸 Bugünün fotoğrafını çek** and take a live photo of yourself doing the task while holding up the day's finger count in the shown hand position.
+5. Once the group starts, tap **📸 Take today's photo** and take a live photo of your task with your hand making the day's gesture (for example 👍). Your face does not need to be in it.
 6. Members can flag photos with a reason in **🖼️ Fotoğraflar ve itiraz**. After the group ends, completers claim their share with **Payımı al**.
 
 On iPhone Safari, the app hands each signature to the Phantom app and returns afterwards. On Android, it uses Mobile Wallet Adapter.
@@ -19,7 +19,7 @@ On iPhone Safari, the app hands each signature to the Phantom app and returns af
 | --- | --- |
 | Create | The creator fixes the entry fee, start time, number of days, required check-ins and the task. The task text and category are stored off-chain, and their sha256 hash is stored on-chain, so the server ignores metadata that does not match. |
 | Join | Members join and pay the fee into the group's PDA vault, only before the start time. |
-| Daily code | Each member gets their own daily pose (finger count 1–5 and a hand position), derived from `HMAC_SHA256(SERVER_SECRET, group:day:user)`. |
+| Daily code | Each member gets their own daily hand gesture (👍 ✌️ ✋ ☝️ ✊), derived from `HMAC_SHA256(SERVER_SECRET, group:day:user)`. No face or body needed. |
 | Check-in | The browser camera takes the photo (no gallery upload). The server re-encodes it, rejects near-duplicates (dHash) and limits attempts. Gemini *reports* what it sees, and code decides: pose matches, task visible, not a screen or stock photo, and confidence at least 0.7. The server then co-signs `submit_checkin` as attestor, and the user signs and pays the fee. |
 | Disputes | Members flag with a reason. A check-in becomes disputed at 2 or more flags plus either a majority of voters or 5 or more flags. Only the moderator can reject it, within 2 days. With no ruling, it stays valid. The AI gives the moderator advice only. |
 | Claim | Claims open 2 days after the end. Completers split `total_deposited / completed_count`. If nobody completed, everyone gets the entry fee back. |

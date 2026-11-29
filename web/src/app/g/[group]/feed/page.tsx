@@ -76,7 +76,7 @@ function FlagForm({ group, item, onDone }: { group: string; item: Item; onDone: 
   return (
     <div className="flex flex-col gap-2">
       <textarea className="input min-h-20 py-2" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)}
-        placeholder={t("Why are you disputing? (e.g. wrong finger count, task not shown)")} />
+        placeholder={t("Why are you disputing? (e.g. wrong gesture, task not shown)")} />
       <button type="button" onClick={flag} disabled={busy} className="btn-primary self-start">
         {busy ? t("Waiting for wallet approval…") : t("Flag")}
       </button>
@@ -108,7 +108,7 @@ function Feed({ group }: { group: string }) {
             ) : (
               <div className="rounded-xl bg-line p-6 text-center text-sm text-muted">{t("Couldn't load the photo")}</div>
             )}
-            <p className="px-1 text-sm"><span className="text-muted">{t("Required pose:")}</span> {item.instruction}</p>
+            <p className="px-1 text-sm"><span className="text-muted">{t("Required gesture:")}</span> {item.instruction}</p>
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
               <Status item={item} />
               {now > 0 && now <= item.flagEndsAt && <span className="text-muted">{t("{time} left to dispute", { time: countdown(item.flagEndsAt - now) })}</span>}

@@ -69,13 +69,15 @@ export async function POST(request: Request) {
     const code = dailyCode(group, day, wallet, locale);
     let verdict;
     try {
-      verdict = await inspectPhoto(jpeg, code.fingerCount, code.handPosition, c.task);
+      verdict = await inspectPhoto(jpeg, code.gesture, c.task);
     } catch (e) {
       console.error("vision failed", e instanceof Error ? e.message : e);
       return fail(503, "The photo couldn't be checked right now, try again shortly");
     }
-    const decision = decide(verdict, code.fingerCount, code.handPosition, c.task);
-    if (!decision.approved) return json({ approved: false, reason: t(decision.reason, decision.vars, locale) });
+    const decision = decide(verdict, code.gesture, c.task);
+    // Values like the gesture label are English keys too.
+    const vars = Object.fromEntries(Object.entries(decision.vars ?? {}).map(([k, v]) => [k, t(String(v), undefined, locale)]));
+    if (!decision.approved) return json({ approved: false, reason: t(decision.reason, vars, locale) });
 
     const path = `${group}/${wallet}/${day}-${sha256.slice(0, 16)}.jpg`;
     const upload = await db.storage.from("checkins").upload(path, jpeg, { contentType: "image/jpeg", upsert: true });
@@ -87,7 +89,7 @@ export async function POST(request: Request) {
     if (insertError) throw insertError;
 
     const transaction = await buildCheckinTx(c.group, c.user, day, sha256);
-    return json({ approved: true, reason: t(decision.reason, decision.vars, locale), transaction, day });
+    return json({ approved: true, reason: t(decision.reason, vars, locale), transaction, day });
   } catch (e) {
     console.error("POST /api/checkin", e);
     return fail(500, "Could not prepare the check-in, try again");

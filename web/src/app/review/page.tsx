@@ -67,7 +67,7 @@ function Dispute({ item, onDone }: { item: Item; onDone: () => void }) {
         // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from storage
         <img src={item.photoUrl} alt={t("Disputed photo")} className="w-full rounded-xl object-cover" style={{ maxHeight: "60vh" }} />
       )}
-      <p className="px-1 text-sm"><span className="text-muted">{t("Required pose:")}</span> {item.instruction}</p>
+      <p className="px-1 text-sm"><span className="text-muted">{t("Required gesture:")}</span> {item.instruction}</p>
       <div className="px-1">
         <p className="text-sm font-medium">{t("Reasons ({n} flags)", { n: item.flagCount })}</p>
         {item.reasons.length ? (
